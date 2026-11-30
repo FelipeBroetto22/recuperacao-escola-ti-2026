@@ -23,7 +23,7 @@
 | 5 | https://www.rfc-editor.org/rfc/rfc9457 | Campos do formato `application/problem+json` para respostas de erro | `docs/constitution.md` e `docs/spec.md` |
 | 6 | https://www.rfc-editor.org/rfc/rfc9110 | Semântica dos códigos HTTP (201, 202, 204, 400, 404, 409, 422, 429, 503) | `docs/spec.md` |
 | 7 | https://viacep.com.br/ | Formato da URL de consulta de CEP e retorno `{"erro": true}` | `docs/spec.md` e `docs/plan.md` |
-| 8 | https://docs.python.org/3.12/library/decimal.html | Arredondamento `ROUND_HALF_UP` sem ponto flutuante para percentuais | `docs/constitution.md` e `docs/spec.md` |
+| 8 | https://docs.python.org/3.12/library/decimal.html | Arredondamento `ROUND_HALF_UP` sem ponto flutuante para percentuais | `docs/constitution.md`, `debug/casos.py` e `docs/pesquisa.md` (P05) |
 | 9 | https://docs.python.org/3.12/library/sqlite3.html | Conexão nativa com SQLite e queries parametrizadas com `?` | `docs/constitution.md` e `docs/plan.md` |
 | 10 | https://www.sqlite.org/lang_createtable.html | Regras de `UNIQUE`, `PRIMARY KEY` composta e `FOREIGN KEY` no SQLite | `docs/plan.md` |
 | 11 | https://www.sqlite.org/lang_transaction.html | Isolamento e transações no SQLite sob escritas concorrentes | `docs/plan.md` |
@@ -39,6 +39,9 @@
 | 21 | https://yaml.org/spec/1.2.2/ | Regras de indentação, listas e mapeamentos na sintaxe YAML | `docs/openapi.yaml` |
 | 22 | https://swagger.io/docs/specification/v3_0/basic-structure/ | Organização de `paths`, `components` e reaproveitamento com `$ref` em YAML | `docs/openapi.yaml` |
 | 23 | https://editor.swagger.io/ | Validação visual e conferência de sintaxe do contrato OpenAPI | `docs/openapi.yaml` |
+| 24 | https://docs.python.org/3.12/tutorial/floatingpoint.html | Limitações de ponto flutuante binário e imprecisão em `round()` | `debug/diagnostico.md` e `docs/pesquisa.md` (P05) |
+| 25 | https://martinfowler.com/bliki/TestDrivenDevelopment.html | Papel das fases Red, Green e Refactor no TDD | `docs/pesquisa.md` (P06) |
+| 26 | https://docs.pytest.org/en/stable/how-to/assert.html | Uso de `assert` e `pytest.raises` para validar erros esperados | `debug/test_debug.py` e `docs/pesquisa.md` (P06) |
 
 *(Ex.: `https://docs.oracle.com/...` → sintaxe de `Optional` → `plan.md` na
 seção de decisões. Esse link é ILUSTRATIVO — fora de linha numerada não
@@ -60,7 +63,7 @@ conta. Se nenhum site foi consultado, escreva: **"Nenhum site consultado."**)*
 
 | # | Link público da conversa | Onde o conteúdo foi usado |
 | --- | --- | --- |
-| 1 | https://share.gemini.google/U2Lwm3EOPL96 | Geração e explicação da sintaxe do diagrama ER em Mermaid das 5 tabelas | `docs/plan.md` |
+| 1 | https://share.gemini.google/U2Lwm3EOPL96 | Geração e explicação da sintaxe do diagrama ER em Mermaid das 5 tabelas (`docs/plan.md`) |
 
 *(Se nenhuma IA foi utilizada, escreva: **"Nenhuma IA utilizada."**)*
 
