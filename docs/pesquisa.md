@@ -9,6 +9,24 @@ Como não esquecer nenhuma regra de negócio na hora de programar e testar a API
 - Decisão: usar códigos curtos (`RF-xx`, `RNF-xx`, `RN-xx`, `CT-xx`) já em [docs/tasks.md](tasks.md), [docs/spec.md](spec.md) e [docs/tests.md](tests.md), descartando deixar requisitos apenas descritos em texto corrido sem código identificador.
 - Limitação: a conferência desses códigos entre documentos, testes e PRs continua dependendo de revisão humana a cada entrega.
 
+## P02 — Contract-first e OpenAPI 3.1
+
+Qual a vantagem prática de fechar o contrato YAML antes de codificar as rotas e como o OpenAPI 3.1 trata campos nulos e variações de entrada.
+- Contexto na prova: definir formatos exatos de `PUT /parceiros/{id}`, `PATCH /atividades/{id}/status` e retorno de percentual sem divergência entre documentação e código.
+- Fontes (2026-11-26): https://spec.openapis.org/oas/v3.1.0.html e https://swagger.io/docs/specification/v3_0/basic-structure/
+- Aprendizado: na estrutura 3.0 do Swagger usava-se `nullable: true`, enquanto a especificação OpenAPI 3.1 alinha totalmente com JSON Schema e usa `type: ["string", "null"]`, além de permitir `oneOf` para corpos diferentes na mesma rota e `string` com `pattern` quando números decimais não podem sofrer perda em `float`.
+- Decisão: escrever [docs/openapi.yaml](openapi.yaml) antes do código da API usando `type: ["string", "null"]` em `complemento`, `additionalProperties: false` nos corpos de escrita (espelhado como `extra="forbid"` em [src/app.py](../src/app.py)) e `oneOf` na mudança de status da atividade, descartando gerar documentação automática só no fim sem revisão.
+- Limitação: como o YAML foi escrito manualmente antes do código, qualquer ajuste de rota exige conferir os dois arquivos juntos.
+
+## P03 — Problem Details for HTTP APIs
+
+O que mudou da RFC 7807 para a RFC 9457 e para que serve cada campo do envelope de erro.
+- Contexto na prova: padronizar todas as falhas (`400`, `404`, `409`, `422`, `500`, `503`) em `application/problem+json` com rastreamento por `correlation_id`.
+- Fontes (2026-11-30): https://www.rfc-editor.org/rfc/rfc7807 e https://www.rfc-editor.org/rfc/rfc9457
+- Aprendizado: a RFC 9457 substitui a RFC 7807 esclarecendo que `title` deve ser fixo por tipo de problema (não mudar a cada ocorrência), `detail` explica o caso específico daquela chamada, `instance` identifica a rota/recurso onde ocorreu e membros extras de extensão (`code`, `correlation_id`, `errors`) podem coexistir sem quebrar clientes.
+- Decisão: centralizar os handlers em [src/app.py](../src/app.py) conforme [ADR-05](adr/ADR-05-formato-tratamento-erros.md), separando erros de JSON/query (`400`) dos erros de campos do body (`422` com array `errors`), descartando retornar `{"detail": "..."}` padrão do FastAPI.
+- Limitação: clientes simples precisam ler `code` além do status HTTP quando um mesmo código (`409` ou `422`) representa regras diferentes.
+
 ## P05 — Dinheiro, horas e arredondamento
 
 Por que contas com `float` e `round()` dão diferença em horas e percentuais, e como arredondar sempre metade para cima.
@@ -24,8 +42,17 @@ Qual a diferença real entre ver o teste falhar antes de programar e escrever to
 - Contexto na prova: necessidade de resolver os 4 casos de debugging (`D01` a `D04`) sem mascarar sintomas e conduzir os ciclos obrigatórios de TDD na API.
 - Fontes (2026-11-29): https://martinfowler.com/bliki/TestDrivenDevelopment.html e https://docs.pytest.org/en/stable/how-to/assert.html
 - Aprendizado: Martin Fowler destaca que a etapa *Red* testa o próprio teste (um teste que nunca falhou pode estar passando por acidente, testando a condição errada) e que pular o *Refactor* acumula código confuso; já o guia do `pytest` mostra como validar valores e exceções específicas com `assert` direto e `pytest.raises(..., match=...)`.
-- Decisão: registrar primeiro o commit `test(red)` com os testes falhando contra o código defeituoso antes do commit `fix(green)` / `feat(green)`, rejeitando entregar código e teste juntos num único commit sem histórico da falha. Aplicado na branch do PR `#7` e em [debug/test_debug.py](../debug/test_debug.py).
+- Decisão: registrar primeiro o commit `test(red)` com os testes falhando antes do commit `feat(green)` / `fix(green)` e limpar duplicações no `refactor:`, rejeitando entregar código e teste juntos num único commit. Aplicado no PR `#7` e em [evidencias/tdd/ciclo-01.md](../evidencias/tdd/ciclo-01.md).
 - Limitação: exige disciplina para não adiantar código de produção enquanto ainda está escrevendo o teste da fase vermelha.
+
+## P07 — Pirâmide de testes e duplas de teste
+
+Quando usar teste unitário puro, quando usar banco SQLite real e como simular APIs externas sem acessar a internet.
+- Contexto na prova: testar cálculos isolados (`debug/`) e ao mesmo tempo validar constraints SQLite (`UNIQUE`, `FOREIGN KEY`) e falhas HTTP da ViaCEP sem rede externa.
+- Fontes (2026-11-30): https://martinfowler.com/articles/practical-test-pyramid.html e https://docs.python.org/3.12/library/http.server.html
+- Aprendizado: o artigo da pirâmide alerta que mockar o próprio banco ou classes internas cria testes frágeis que passam mesmo com SQL errado; já `http.server` permite levantar um servidor HTTP real em `127.0.0.1` na porta efêmera `0` para responder `200`, `400`, `500` ou atrasar a resposta para forçar timeout real no cliente `httpx`.
+- Decisão: usar testes unitários para cálculos puros e integração com SQLite temporário (`tmp_path`) + `ThreadingHTTPServer` local para ViaCEP/webhook conforme [ADR-02](adr/ADR-02-estrategia-testes.md) e [tests/app/test_parceiros.py](../tests/app/test_parceiros.py), descartando mockar `sqlite3` ou usar internet.
+- Limitação: subir um `ThreadingHTTPServer` por teste adiciona alguns milissegundos na execução em comparação com funções mockadas em memória.
 
 ## P12 — GitHub Flow, pull requests e revisão
 
@@ -33,5 +60,5 @@ Como organizar branches e PRs trabalhando sozinho em uma semana e sem mexer na p
 - Contexto na prova: dividir a entrega em pelo menos 8 issues e 6 PRs mantendo a `main` íntegra e sem criar workflows novos.
 - Fontes (2026-11-25): https://www.atlassian.com/git/tutorials/comparing-workflows/feature-branch-workflow e https://docs.github.com/en/get-started/using-github/github-flow
 - Aprendizado: o guia da Atlassian mostra que fluxos maiores (como ter branch `develop` separada da `main`) servem para ciclos longos de release, enquanto o GitHub Flow usa branches curtas indo direto para a `main` via PR.
-- Decisão: abrir uma branch curta por issue (ex.: `docs/issue-2-planejamento`, `debug/issue-6-debugging`), revisar o próprio diff no PR com `Closes #N` como aplicado nos PRs `#3` e `#5` e em [docs/tasks.md](tasks.md), descartando usar uma branch `develop` intermediária.
+- Decisão: abrir uma branch curta por issue (ex.: `docs/issue-2-planejamento`, `debug/issue-6-debugging`, `feat/issue-8-parceiros-viacep`), revisar o próprio diff no PR com `Closes #N` como aplicado nos PRs `#3`, `#5` e `#7`, descartando usar uma branch `develop` intermediária.
 - Limitação: como não podemos criar workflows novos em `.github/`, preciso rodar o `pytest` no meu PC antes de abrir cada PR e usar o `/auto-correcao` que já existe na issue `#1`.
