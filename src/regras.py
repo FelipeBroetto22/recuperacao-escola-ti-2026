@@ -40,3 +40,16 @@ def normalizar_email(valor: str) -> str:
     if len(limpo) > 254 or not PADRAO_EMAIL.match(limpo):
         raise ValueError("E-mail em formato invalido")
     return limpo
+
+
+def envelope_paginacao(dados: list[dict], pagina: int, tamanho: int, total: int) -> dict:
+    total_paginas = (total + tamanho - 1) // tamanho if total > 0 else 0
+    return {
+        "dados": dados,
+        "paginacao": {
+            "pagina": pagina,
+            "tamanho": tamanho,
+            "total": total,
+            "total_paginas": total_paginas,
+        },
+    }

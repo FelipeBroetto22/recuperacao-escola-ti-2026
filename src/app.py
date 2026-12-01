@@ -10,7 +10,13 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
 from src.banco import conexao_leitura, inicializar_banco, transacao_escrita
 from src.integracoes import consultar_cep
-from src.regras import ErroDominio, agora_iso, carregar_variante, normalizar_email
+from src.regras import (
+    ErroDominio,
+    agora_iso,
+    carregar_variante,
+    envelope_paginacao,
+    normalizar_email,
+)
 
 logger = logging.getLogger("conecta.api")
 VARIANTE = carregar_variante()
@@ -141,54 +147,56 @@ async def tratar_erro_inesperado(request: Request, exc: Exception):
     )
 
 
-class ParceiroPost(BaseModel):
+class ParceiroBase(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     nome: str = Field(..., min_length=3, max_length=100)
     email: str = Field(..., min_length=5, max_length=254)
     cep: str = Field(..., pattern=r"^[0-9]{8}$")
+
+    @field_validator("nome")
+    @classmethod
+    def validar_nome(cls, valor: str) -> str:
+        limpo = valor.strip()
+        if len(limpo) < 3 or len(limpo) > 100:
+            raise ValueError("Nome deve ter entre 3 e 100 caracteres úteis")
+        return limpo
+
+    @field_validator("email")
+    @classmethod
+    def validar_email(cls, valor: str) -> str:
+        return normalizar_email(valor)
+
+
+class ParceiroPost(ParceiroBase):
     complemento: str | None = Field(default=None, max_length=120)
 
-    @field_validator("nome")
-    @classmethod
-    def validar_nome(cls, valor: str) -> str:
-        limpo = valor.strip()
-        if len(limpo) < 3 or len(limpo) > 100:
-            raise ValueError("Nome deve ter entre 3 e 100 caracteres úteis")
-        return limpo
 
-    @field_validator("email")
-    @classmethod
-    def validar_email(cls, valor: str) -> str:
-        return normalizar_email(valor)
-
-
-class ParceiroPut(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    nome: str = Field(..., min_length=3, max_length=100)
-    email: str = Field(..., min_length=5, max_length=254)
-    cep: str = Field(..., pattern=r"^[0-9]{8}$")
+class ParceiroPut(ParceiroBase):
     complemento: str | None = Field(..., max_length=120)
-
-    @field_validator("nome")
-    @classmethod
-    def validar_nome(cls, valor: str) -> str:
-        limpo = valor.strip()
-        if len(limpo) < 3 or len(limpo) > 100:
-            raise ValueError("Nome deve ter entre 3 e 100 caracteres úteis")
-        return limpo
-
-    @field_validator("email")
-    @classmethod
-    def validar_email(cls, valor: str) -> str:
-        return normalizar_email(valor)
 
 
 class ParceiroPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     ativo: StrictBool
+
+
+def linha_para_parceiro(linha: sqlite3.Row) -> dict:
+    return {
+        "id": linha["id"],
+        "nome": linha["nome"],
+        "email": linha["email"],
+        "cep": linha["cep"],
+        "logradouro": linha["logradouro"],
+        "bairro": linha["bairro"],
+        "cidade": linha["cidade"],
+        "uf": linha["uf"],
+        "complemento": linha["complemento"],
+        "ativo": bool(linha["ativo"]),
+        "criado_em": linha["criado_em"],
+        "atualizado_em": linha["atualizado_em"],
+    }
 
 
 @app.get("/saude")
@@ -238,20 +246,7 @@ def criar_parceiro(dados: ParceiroPost, request: Request):
             409, "email_em_uso", "Conflito de negócio", "O e-mail informado já está em uso."
         ) from erro
 
-    return {
-        "id": linha["id"],
-        "nome": linha["nome"],
-        "email": linha["email"],
-        "cep": linha["cep"],
-        "logradouro": linha["logradouro"],
-        "bairro": linha["bairro"],
-        "cidade": linha["cidade"],
-        "uf": linha["uf"],
-        "complemento": linha["complemento"],
-        "ativo": bool(linha["ativo"]),
-        "criado_em": linha["criado_em"],
-        "atualizado_em": linha["atualizado_em"],
-    }
+    return linha_para_parceiro(linha)
 
 
 @app.get("/parceiros")
@@ -291,33 +286,9 @@ def listar_parceiros(
             [*parametros, tamanho, deslocamento],
         ).fetchall()
 
-    total_paginas = (total + tamanho - 1) // tamanho if total > 0 else 0
-    itens = [
-        {
-            "id": r["id"],
-            "nome": r["nome"],
-            "email": r["email"],
-            "cep": r["cep"],
-            "logradouro": r["logradouro"],
-            "bairro": r["bairro"],
-            "cidade": r["cidade"],
-            "uf": r["uf"],
-            "complemento": r["complemento"],
-            "ativo": bool(r["ativo"]),
-            "criado_em": r["criado_em"],
-            "atualizado_em": r["atualizado_em"],
-        }
-        for r in linhas
-    ]
-    return {
-        "dados": itens,
-        "paginacao": {
-            "pagina": pagina,
-            "tamanho": tamanho,
-            "total": total,
-            "total_paginas": total_paginas,
-        },
-    }
+    return envelope_paginacao(
+        [linha_para_parceiro(r) for r in linhas], pagina, tamanho, total
+    )
 
 
 @app.get("/parceiros/{id}")
@@ -328,20 +299,7 @@ def detalhar_parceiro(id: int = Path(..., ge=1)):
         raise ErroDominio(
             404, "parceiro_nao_encontrado", "Recurso não encontrado", f"O parceiro {id} não existe."
         )
-    return {
-        "id": linha["id"],
-        "nome": linha["nome"],
-        "email": linha["email"],
-        "cep": linha["cep"],
-        "logradouro": linha["logradouro"],
-        "bairro": linha["bairro"],
-        "cidade": linha["cidade"],
-        "uf": linha["uf"],
-        "complemento": linha["complemento"],
-        "ativo": bool(linha["ativo"]),
-        "criado_em": linha["criado_em"],
-        "atualizado_em": linha["atualizado_em"],
-    }
+    return linha_para_parceiro(linha)
 
 
 @app.put("/parceiros/{id}")
@@ -400,20 +358,7 @@ def atualizar_parceiro(dados: ParceiroPut, request: Request, id: int = Path(...,
             409, "email_em_uso", "Conflito de negócio", "O e-mail informado já está em uso."
         ) from erro
 
-    return {
-        "id": linha["id"],
-        "nome": linha["nome"],
-        "email": linha["email"],
-        "cep": linha["cep"],
-        "logradouro": linha["logradouro"],
-        "bairro": linha["bairro"],
-        "cidade": linha["cidade"],
-        "uf": linha["uf"],
-        "complemento": linha["complemento"],
-        "ativo": bool(linha["ativo"]),
-        "criado_em": linha["criado_em"],
-        "atualizado_em": linha["atualizado_em"],
-    }
+    return linha_para_parceiro(linha)
 
 
 @app.patch("/parceiros/{id}")
@@ -443,20 +388,7 @@ def alterar_ativo_parceiro(dados: ParceiroPatch, id: int = Path(..., ge=1)):
         )
         linha = conn.execute("SELECT * FROM parceiros WHERE id = ?", (id,)).fetchone()
 
-    return {
-        "id": linha["id"],
-        "nome": linha["nome"],
-        "email": linha["email"],
-        "cep": linha["cep"],
-        "logradouro": linha["logradouro"],
-        "bairro": linha["bairro"],
-        "cidade": linha["cidade"],
-        "uf": linha["uf"],
-        "complemento": linha["complemento"],
-        "ativo": bool(linha["ativo"]),
-        "criado_em": linha["criado_em"],
-        "atualizado_em": linha["atualizado_em"],
-    }
+    return linha_para_parceiro(linha)
 
 
 @app.delete("/parceiros/{id}", status_code=204)
