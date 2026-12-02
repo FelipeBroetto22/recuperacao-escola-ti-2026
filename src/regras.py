@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal, ROUND_HALF_UP
 import hashlib
 import json
 from pathlib import Path
@@ -36,6 +37,18 @@ def carregar_variante() -> dict:
 
 def agora_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def normalizar_instante_iso(valor: str, corrigir_espaco_query: bool = False) -> str:
+    limpo = valor.strip()
+    if corrigir_espaco_query:
+        limpo = re.sub(r" (\d{2}:\d{2})$", r"+\1", limpo)
+    if "T" not in limpo.upper():
+        raise ValueError("Data/hora deve estar em ISO-8601 completo com horário e offset")
+    dt = datetime.fromisoformat(limpo)
+    if dt.tzinfo is None:
+        raise ValueError("Data/hora deve possuir offset explícito")
+    return dt.astimezone(timezone.utc).isoformat(timespec="seconds")
 
 
 def expira_idempotencia_iso(horas: int = 24) -> str:
@@ -126,4 +139,42 @@ def envelope_paginacao(dados: list[dict], pagina: int, tamanho: int, total: int)
             "total": total,
             "total_paginas": total_paginas,
         },
+    }
+
+
+def percentual_half_up(realizadas: int, previstas: int) -> str:
+    if previstas == 0:
+        return "0.00"
+    valor = (Decimal(realizadas) * Decimal(100)) / Decimal(previstas)
+    return str(valor.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def consolidar_relatorio(projeto_id: int, status_projeto: str, atividades) -> dict:
+    planejadas = 0
+    concluidas = 0
+    canceladas = 0
+    horas_previstas = 0
+    horas_realizadas = 0
+
+    for item in atividades:
+        st = item["status"]
+        if st == "planejada":
+            planejadas += 1
+            horas_previstas += item["horas_previstas_centesimos"]
+        elif st == "concluida":
+            concluidas += 1
+            horas_previstas += item["horas_previstas_centesimos"]
+            horas_realizadas += item["horas_realizadas_centesimos"] or 0
+        elif st == "cancelada":
+            canceladas += 1
+
+    return {
+        "projeto_id": projeto_id,
+        "status": status_projeto,
+        "atividades_planejadas": planejadas,
+        "atividades_concluidas": concluidas,
+        "atividades_canceladas": canceladas,
+        "horas_previstas_centesimos": horas_previstas,
+        "horas_realizadas_centesimos": horas_realizadas,
+        "percentual_conclusao": percentual_half_up(horas_realizadas, horas_previstas),
     }

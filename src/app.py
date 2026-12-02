@@ -7,7 +7,15 @@ import uuid
 from fastapi import FastAPI, Header, Path, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictBool,
+    StrictInt,
+    field_validator,
+    model_validator,
+)
 
 from src.banco import conexao_leitura, inicializar_banco, transacao_escrita
 from src.integracoes import consultar_cep
@@ -15,14 +23,17 @@ from src.regras import (
     ErroDominio,
     agora_iso,
     carregar_variante,
+    consolidar_relatorio,
     envelope_paginacao,
     executar_operacao_idempotente,
     normalizar_email,
+    normalizar_instante_iso,
 )
 
 logger = logging.getLogger("conecta.api")
 VARIANTE = carregar_variante()
 LIMITE_PAGINACAO = int(VARIANTE["LIMITE_PAGINACAO"])
+LIMITE_HORAS_ATIVIDADE = int(VARIANTE["HORAS_LIMITE_ATIVIDADE"]) * 100
 
 
 @asynccontextmanager
@@ -149,6 +160,14 @@ async def tratar_erro_inesperado(request: Request, exc: Exception):
     )
 
 
+def validar_horas_atividade(valor: int) -> int:
+    if valor < 25 or valor > LIMITE_HORAS_ATIVIDADE or valor % 25 != 0:
+        raise ValueError(
+            f"Horas devem ser múltiplas de 25 entre 25 e {LIMITE_HORAS_ATIVIDADE}"
+        )
+    return valor
+
+
 class ParceiroBase(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -215,6 +234,50 @@ class ProjetoStatusPatch(BaseModel):
     status: Literal["rascunho", "ativo", "encerrado"]
 
 
+class AtividadeEntrada(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    titulo: str = Field(..., min_length=3, max_length=120)
+    inicio: str = Field(..., min_length=10, max_length=64)
+    voluntario: str = Field(..., min_length=3, max_length=100)
+    horas_previstas_centesimos: StrictInt
+
+    @field_validator("titulo", "voluntario")
+    @classmethod
+    def validar_texto(cls, valor: str) -> str:
+        limpo = valor.strip()
+        if len(limpo) < 3:
+            raise ValueError("Texto deve ter pelo menos 3 caracteres úteis")
+        return limpo
+
+    @field_validator("inicio")
+    @classmethod
+    def validar_inicio(cls, valor: str) -> str:
+        return normalizar_instante_iso(valor)
+
+    @field_validator("horas_previstas_centesimos")
+    @classmethod
+    def validar_horas(cls, valor: int) -> int:
+        return validar_horas_atividade(valor)
+
+
+class AtividadeStatusPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["planejada", "concluida", "cancelada"]
+    horas_realizadas_centesimos: StrictInt | None = None
+
+    @model_validator(mode="after")
+    def validar_combinacao_status_horas(self):
+        if self.status == "concluida":
+            if self.horas_realizadas_centesimos is None:
+                raise ValueError("horas_realizadas_centesimos é obrigatório ao concluir")
+            validar_horas_atividade(self.horas_realizadas_centesimos)
+        elif self.horas_realizadas_centesimos is not None:
+            raise ValueError("horas_realizadas_centesimos só é aceito ao concluir")
+        return self
+
+
 def linha_para_parceiro(linha: sqlite3.Row) -> dict:
     return {
         "id": linha["id"],
@@ -239,6 +302,21 @@ def linha_para_projeto(linha: sqlite3.Row) -> dict:
         "descricao": linha["descricao"],
         "parceiro_id": linha["parceiro_id"],
         "horas_previstas_centesimos": linha["horas_previstas_centesimos"],
+        "status": linha["status"],
+        "criado_em": linha["criado_em"],
+        "atualizado_em": linha["atualizado_em"],
+    }
+
+
+def linha_para_atividade(linha: sqlite3.Row) -> dict:
+    return {
+        "id": linha["id"],
+        "projeto_id": linha["projeto_id"],
+        "titulo": linha["titulo"],
+        "inicio": linha["inicio"],
+        "voluntario": linha["voluntario"],
+        "horas_previstas_centesimos": linha["horas_previstas_centesimos"],
+        "horas_realizadas_centesimos": linha["horas_realizadas_centesimos"],
         "status": linha["status"],
         "criado_em": linha["criado_em"],
         "atualizado_em": linha["atualizado_em"],
@@ -696,4 +774,269 @@ def remover_projeto(id: int = Path(..., ge=1)):
                 "Rascunho com atividades vinculadas não pode ser excluído.",
             )
         conn.execute("DELETE FROM projetos WHERE id = ?", (id,))
+    return Response(status_code=204)
+
+
+@app.get("/projetos/{id}/relatorio")
+def relatorio_projeto(id: int = Path(..., ge=1)):
+    with conexao_leitura() as conn:
+        projeto = conn.execute(
+            "SELECT id, status FROM projetos WHERE id = ?", (id,)
+        ).fetchone()
+        if not projeto:
+            raise ErroDominio(
+                404, "projeto_nao_encontrado", "Recurso não encontrado", f"O projeto {id} não existe."
+            )
+        linhas = conn.execute(
+            "SELECT status, horas_previstas_centesimos, horas_realizadas_centesimos FROM atividades WHERE projeto_id = ?",
+            (id,),
+        ).fetchall()
+    return consolidar_relatorio(projeto["id"], projeto["status"], linhas)
+
+
+@app.post("/projetos/{id}/atividades", status_code=201)
+def criar_atividade(
+    dados: AtividadeEntrada,
+    request: Request,
+    id: int = Path(..., ge=1),
+    idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=8, max_length=100),
+):
+    rota = f"{request.method} {request.url.path}"
+    with transacao_escrita() as conn:
+        def inserir_atividade(instante: str) -> dict:
+            projeto = conn.execute(
+                "SELECT id, status FROM projetos WHERE id = ?", (id,)
+            ).fetchone()
+            if not projeto:
+                raise ErroDominio(
+                    404,
+                    "projeto_nao_encontrado",
+                    "Recurso não encontrado",
+                    f"O projeto {id} não existe.",
+                )
+            if projeto["status"] not in ("rascunho", "ativo"):
+                raise ErroDominio(
+                    409,
+                    "projeto_nao_editavel",
+                    "Conflito de negócio",
+                    "Atividades só podem ser criadas em projetos em rascunho ou ativos.",
+                )
+
+            cursor = conn.execute(
+                """
+                INSERT INTO atividades
+                    (projeto_id, titulo, inicio, voluntario, horas_previstas_centesimos,
+                     horas_realizadas_centesimos, status, criado_em, atualizado_em)
+                VALUES (?, ?, ?, ?, ?, NULL, 'planejada', ?, ?)
+                """,
+                (
+                    id,
+                    dados.titulo,
+                    dados.inicio,
+                    dados.voluntario,
+                    dados.horas_previstas_centesimos,
+                    instante,
+                    instante,
+                ),
+            )
+            linha = conn.execute(
+                "SELECT * FROM atividades WHERE id = ?", (cursor.lastrowid,)
+            ).fetchone()
+            return linha_para_atividade(linha)
+
+        status_http, corpo = executar_operacao_idempotente(
+            conn, rota, idempotency_key, dados.model_dump(), 201, inserir_atividade
+        )
+    return JSONResponse(status_code=status_http, content=corpo)
+
+
+@app.get("/atividades")
+def listar_atividades(
+    pagina: int = Query(default=1, ge=1),
+    tamanho: int = Query(default=LIMITE_PAGINACAO, ge=1, le=50),
+    projeto_id: int | None = Query(default=None, ge=1),
+    status: str | None = Query(default=None),
+    de: str | None = Query(default=None),
+    ate: str | None = Query(default=None),
+):
+    filtros = []
+    parametros = []
+
+    if projeto_id is not None:
+        filtros.append("projeto_id = ?")
+        parametros.append(projeto_id)
+
+    if status is not None:
+        if status not in ("planejada", "concluida", "cancelada"):
+            raise ErroDominio(
+                400,
+                "parametro_invalido",
+                "Parâmetro inválido",
+                "O filtro status aceita somente planejada, concluida ou cancelada.",
+            )
+        filtros.append("status = ?")
+        parametros.append(status)
+
+    de_iso = None
+    ate_iso = None
+    if de is not None:
+        try:
+            de_iso = normalizar_instante_iso(de, corrigir_espaco_query=True)
+        except ValueError as erro:
+            raise ErroDominio(
+                400, "parametro_invalido", "Parâmetro inválido", "Filtro 'de' em formato inválido."
+            ) from erro
+        filtros.append("inicio >= ?")
+        parametros.append(de_iso)
+
+    if ate is not None:
+        try:
+            ate_iso = normalizar_instante_iso(ate, corrigir_espaco_query=True)
+        except ValueError as erro:
+            raise ErroDominio(
+                400, "parametro_invalido", "Parâmetro inválido", "Filtro 'ate' em formato inválido."
+            ) from erro
+        filtros.append("inicio <= ?")
+        parametros.append(ate_iso)
+
+    if de_iso and ate_iso and de_iso > ate_iso:
+        raise ErroDominio(
+            400,
+            "parametro_invalido",
+            "Parâmetro inválido",
+            "O parâmetro 'de' não pode ser posterior a 'ate'.",
+        )
+
+    clausula_where = f"WHERE {' AND '.join(filtros)}" if filtros else ""
+    deslocamento = (pagina - 1) * tamanho
+
+    with conexao_leitura() as conn:
+        total = conn.execute(
+            f"SELECT COUNT(*) FROM atividades {clausula_where}", parametros
+        ).fetchone()[0]
+        linhas = conn.execute(
+            f"SELECT * FROM atividades {clausula_where} ORDER BY inicio ASC, id ASC LIMIT ? OFFSET ?",
+            [*parametros, tamanho, deslocamento],
+        ).fetchall()
+
+    return envelope_paginacao([linha_para_atividade(r) for r in linhas], pagina, tamanho, total)
+
+
+@app.get("/atividades/{id}")
+def detalhar_atividade(id: int = Path(..., ge=1)):
+    with conexao_leitura() as conn:
+        linha = conn.execute("SELECT * FROM atividades WHERE id = ?", (id,)).fetchone()
+    if not linha:
+        raise ErroDominio(
+            404,
+            "atividade_nao_encontrada",
+            "Recurso não encontrado",
+            f"A atividade {id} não existe.",
+        )
+    return linha_para_atividade(linha)
+
+
+@app.put("/atividades/{id}")
+def atualizar_atividade(dados: AtividadeEntrada, id: int = Path(..., ge=1)):
+    instante = agora_iso()
+    with transacao_escrita() as conn:
+        atual = conn.execute("SELECT * FROM atividades WHERE id = ?", (id,)).fetchone()
+        if not atual:
+            raise ErroDominio(
+                404,
+                "atividade_nao_encontrada",
+                "Recurso não encontrado",
+                f"A atividade {id} não existe.",
+            )
+        if atual["status"] != "planejada":
+            raise ErroDominio(
+                409,
+                "atividade_finalizada",
+                "Conflito de negócio",
+                "Atividade concluída ou cancelada não pode ser editada.",
+            )
+
+        conn.execute(
+            """
+            UPDATE atividades
+            SET titulo = ?, inicio = ?, voluntario = ?,
+                horas_previstas_centesimos = ?, atualizado_em = ?
+            WHERE id = ?
+            """,
+            (
+                dados.titulo,
+                dados.inicio,
+                dados.voluntario,
+                dados.horas_previstas_centesimos,
+                instante,
+                id,
+            ),
+        )
+        linha = conn.execute("SELECT * FROM atividades WHERE id = ?", (id,)).fetchone()
+
+    return linha_para_atividade(linha)
+
+
+@app.patch("/atividades/{id}/status")
+def alterar_status_atividade(dados: AtividadeStatusPatch, id: int = Path(..., ge=1)):
+    instante = agora_iso()
+    with transacao_escrita() as conn:
+        atual = conn.execute("SELECT * FROM atividades WHERE id = ?", (id,)).fetchone()
+        if not atual:
+            raise ErroDominio(
+                404,
+                "atividade_nao_encontrada",
+                "Recurso não encontrado",
+                f"A atividade {id} não existe.",
+            )
+        if atual["status"] != "planejada":
+            raise ErroDominio(
+                409,
+                "atividade_finalizada",
+                "Conflito de negócio",
+                "Atividade em estado terminal não pode ser alterada.",
+            )
+        if dados.status == "planejada":
+            raise ErroDominio(
+                409,
+                "transicao_status_invalida",
+                "Conflito de negócio",
+                "A atividade já está planejada.",
+            )
+
+        horas_realizadas = (
+            dados.horas_realizadas_centesimos if dados.status == "concluida" else None
+        )
+        conn.execute(
+            """
+            UPDATE atividades
+            SET status = ?, horas_realizadas_centesimos = ?, atualizado_em = ?
+            WHERE id = ?
+            """,
+            (dados.status, horas_realizadas, instante, id),
+        )
+        linha = conn.execute("SELECT * FROM atividades WHERE id = ?", (id,)).fetchone()
+
+    return linha_para_atividade(linha)
+
+
+@app.delete("/atividades/{id}", status_code=204)
+def remover_atividade(id: int = Path(..., ge=1)):
+    with transacao_escrita() as conn:
+        atual = conn.execute("SELECT id, status FROM atividades WHERE id = ?", (id,)).fetchone()
+        if not atual:
+            raise ErroDominio(
+                404,
+                "atividade_nao_encontrada",
+                "Recurso não encontrado",
+                f"A atividade {id} não existe.",
+            )
+        if atual["status"] != "planejada":
+            raise ErroDominio(
+                409,
+                "atividade_finalizada",
+                "Conflito de negócio",
+                "Atividade concluída ou cancelada não pode ser excluída.",
+            )
+        conn.execute("DELETE FROM atividades WHERE id = ?", (id,))
     return Response(status_code=204)
