@@ -63,6 +63,15 @@ Quando usar teste unitário puro, quando usar banco SQLite real e como simular A
 - Decisão: usar testes unitários para cálculos puros e integração com SQLite temporário (`tmp_path`) + `ThreadingHTTPServer` local para ViaCEP/webhook conforme [ADR-02](adr/ADR-02-estrategia-testes.md) e [tests/app/test_parceiros.py](../tests/app/test_parceiros.py), descartando mockar `sqlite3` ou usar internet.
 - Limitação: subir um `ThreadingHTTPServer` por teste adiciona alguns milissegundos na execução em comparação com funções mockadas em memória.
 
+## P08 — Timeout, retentativa, backoff e jitter
+
+Quais erros devem gerar nova tentativa num cliente HTTP e como evitar sobrecarregar o servidor externo na recuperação.
+- Contexto na prova: definir a política da ViaCEP (chamada síncrona) e do worker da outbox de webhook (chamada assíncrona com limite `TENTATIVAS_WEBHOOK=3`).
+- Fontes (2026-12-02): https://aws.amazon.com/pt/builders-library/timeouts-retries-and-backoff-with-jitter/ e https://www.rfc-editor.org/rfc/rfc9110
+- Aprendizado: o guia da AWS mostra que repetir sem atraso ou com intervalo fixo sincroniza clientes e piora a queda (*retry storm*), recomendando backoff exponencial com sorteio (*jitter*) e limite rígido de tentativas; já a RFC 9110 define o header `Retry-After` em respostas `429`/`503` e separa erros permanentes de cliente (`400`, `404`, `422`) dos transitórios (`429`, `5xx`).
+- Decisão: conforme [ADR-04](adr/ADR-04-retentativas-webhook.md) e [src/integracoes.py](../src/integracoes.py), aplicar timeout explícito em ambos os clientes, repetir no máximo 1 vez na ViaCEP e até `3` tentativas totais no webhook apenas para rede/timeout, `429` (respeitando `Retry-After` limitado ao teto `WEBHOOK_MAX_RETRY_AFTER_S`) e `5xx`, marcando `400` como `falhou` na primeira tentativa (`CT-30` e `CT-31`), descartando retry fixo indiscriminado.
+- Limitação: como o `Retry-After` aqui aceita segundos inteiros/decimais com teto configurável, datas HTTP por extenso caem no cálculo padrão de backoff exponencial com jitter.
+
 ## P09 — Idempotency-Key e atomicidade
 
 Como comparar payloads sem falso conflito por ordem de chaves JSON e evitar duplicação quando duas requisições idênticas chegam juntas.
@@ -71,6 +80,15 @@ Como comparar payloads sem falso conflito por ordem de chaves JSON e evitar dupl
 - Aprendizado: a especificação IETF recomenda vincular a chave ao caminho da rota e à impressão digital (hash) do payload, rejeitando reutilização com corpo alterado (`409`/`422`); já a documentação do SQLite mostra que um `SELECT` comum antes de `INSERT` permite que duas conexões passem juntas, enquanto `BEGIN IMMEDIATE` serializa a escrita desde o início da transação.
 - Decisão: implementar `executar_operacao_idempotente()` em [src/regras.py](../src/regras.py) conforme [ADR-03](adr/ADR-03-idempotencia.md), usando `PRIMARY KEY (rota, chave)`, SHA-256 de `json.dumps(..., sort_keys=True)` e `BEGIN IMMEDIATE`, comprovado por `threading.Barrier(2)` em [tests/app/test_projetos.py](../tests/app/test_projetos.py) (`CT-16`), descartando cache em memória ou `SELECT` fora de transação de escrita.
 - Limitação: erros de validação anteriores à regra de negócio (`400`/`422`) não são gravados na tabela para não travar a chave quando o cliente apenas errou a formatação inicial.
+
+## P10 — Assinatura de webhooks e segredos
+
+Como assinar o corpo de um webhook com `HMAC-SHA256`, comparar de forma segura e saber o que essa assinatura garante ou não garante.
+- Contexto na prova: autenticar entregas do evento `projeto.publicado` via header `X-Webhook-Signature: sha256=<hmac_hex>` sem expor `WEBHOOK_SECRET`.
+- Fontes (2026-12-02): https://docs.python.org/3.12/library/hmac.html e https://docs.github.com/pt/webhooks/using-webhooks/validating-webhook-deliveries
+- Aprendizado: o HMAC precisa ser calculado sobre os bytes exatos (`corpo_bruto`) transmitidos no HTTP — re-serializar o JSON no destino mudaria espaços/ordem e invalidaria a assinatura; além disso, a verificação deve usar `hmac.compare_digest` (tempo constante) em vez de `==` para evitar ataque de tempo. A assinatura prova **integridade** (o corpo não foi alterado) e **autenticidade** (quem enviou conhece o segredo), mas sozinha **não impede replay** de uma requisição antiga capturada se o receptor não conferir `X-Webhook-Timestamp` e `X-Event-ID`.
+- Decisão: implementar `gerar_assinatura_webhook` e `verificar_assinatura_webhook` em [src/integracoes.py](../src/integracoes.py) enviando `X-Webhook-Timestamp`, `X-Event-ID` e `X-Idempotency-Key` junto com `X-Webhook-Signature` (`CT-29`), lendo `WEBHOOK_SECRET` apenas de variável de ambiente e descartando comparar strings com `==`.
+- Limitação: esta versão usa um único `WEBHOOK_SECRET` ativo; para rotacionar segredos sem janela de queda seria necessário suportar lista de segredos (atual e anterior) durante a transição.
 
 ## P11 — Transações, constraints e concorrência
 
@@ -87,5 +105,14 @@ Como organizar branches e PRs trabalhando sozinho em uma semana e sem mexer na p
 - Contexto na prova: dividir a entrega em pelo menos 8 issues e 6 PRs mantendo a `main` íntegra e sem criar workflows novos.
 - Fontes (2026-11-25): https://www.atlassian.com/git/tutorials/comparing-workflows/feature-branch-workflow e https://docs.github.com/en/get-started/using-github/github-flow
 - Aprendizado: o guia da Atlassian mostra que fluxos maiores (como ter branch `develop` separada da `main`) servem para ciclos longos de release, enquanto o GitHub Flow usa branches curtas indo direto para a `main` via PR.
-- Decisão: abrir uma branch curta por issue (ex.: `docs/issue-2-planejamento`, `debug/issue-6-debugging`, `feat/issue-8-parceiros-viacep`, `feat/issue-10-projetos-idempotencia`, `feat/issue-12-atividades-relatorio`), revisar o próprio diff no PR com `Closes #N` como aplicado nos PRs `#3`, `#5`, `#7`, `#9` e `#11`, descartando usar uma branch `develop` intermediária.
+- Decisão: abrir uma branch curta por issue, revisar o próprio diff no PR com `Closes #N` como aplicado nos PRs `#3`, `#5`, `#7`, `#9`, `#11` e `#13`, descartando usar uma branch `develop` intermediária.
 - Limitação: como não podemos criar workflows novos em `.github/`, preciso rodar o `pytest` no meu PC antes de abrir cada PR e usar o `/auto-correcao` que já existe na issue `#1`.
+
+## P14 — Logs, correlação e privacidade
+
+O que registrar nos logs para diagnosticar falhas externas sem vazar endereço, segredo ou detalhes internos do banco.
+- Contexto na prova: rastrear requisições pelo `X-Correlation-ID` e inspecionar falhas de ViaCEP/webhook (`GET /integracoes/eventos/{evento_id}`) respeitando minimização de dados.
+- Fontes (2026-12-02): https://docs.python.org/3.12/library/logging.html e https://owasp.org/API-Security/editions/2023/en/0x11-t10/
+- Aprendizado: a documentação do `logging` orienta separar níveis (`INFO` para entregas concluídas, `WARNING` para falhas transitórias e `ERROR` para falhas definitivas/internas), enquanto o OWASP API Security alerta contra expor stack traces, consultas SQL, tokens/segredos e dados cadastrais completos em respostas de erro e logs.
+- Decisão: propagar `X-Correlation-ID` em todas as respostas de [src/app.py](../src/app.py) e registrar em [src/integracoes.py](../src/integracoes.py) e em `outbox_eventos.ultimo_erro` apenas códigos/tipos curtos (`HTTP 500`, `TimeoutException`), omitindo endereço retornado pela ViaCEP, `WEBHOOK_SECRET` e `X-Webhook-Signature` (`CT-29` e `CT-32`), descartando despejar `str(exc)` bruto ou payloads inteiros nos logs.
+- Limitação: logs muito enxutos exigem reproduzir localmente casos atípicos de payload malformado do provedor externo quando apenas o tipo do erro é salvo.
