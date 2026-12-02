@@ -147,3 +147,34 @@ def percentual_half_up(realizadas: int, previstas: int) -> str:
         return "0.00"
     valor = (Decimal(realizadas) * Decimal(100)) / Decimal(previstas)
     return str(valor.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def consolidar_relatorio(projeto_id: int, status_projeto: str, atividades) -> dict:
+    planejadas = 0
+    concluidas = 0
+    canceladas = 0
+    horas_previstas = 0
+    horas_realizadas = 0
+
+    for item in atividades:
+        st = item["status"]
+        if st == "planejada":
+            planejadas += 1
+            horas_previstas += item["horas_previstas_centesimos"]
+        elif st == "concluida":
+            concluidas += 1
+            horas_previstas += item["horas_previstas_centesimos"]
+            horas_realizadas += item["horas_realizadas_centesimos"] or 0
+        elif st == "cancelada":
+            canceladas += 1
+
+    return {
+        "projeto_id": projeto_id,
+        "status": status_projeto,
+        "atividades_planejadas": planejadas,
+        "atividades_concluidas": concluidas,
+        "atividades_canceladas": canceladas,
+        "horas_previstas_centesimos": horas_previstas,
+        "horas_realizadas_centesimos": horas_realizadas,
+        "percentual_conclusao": percentual_half_up(horas_realizadas, horas_previstas),
+    }

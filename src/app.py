@@ -23,11 +23,11 @@ from src.regras import (
     ErroDominio,
     agora_iso,
     carregar_variante,
+    consolidar_relatorio,
     envelope_paginacao,
     executar_operacao_idempotente,
     normalizar_email,
     normalizar_instante_iso,
-    percentual_half_up,
 )
 
 logger = logging.getLogger("conecta.api")
@@ -302,6 +302,21 @@ def linha_para_projeto(linha: sqlite3.Row) -> dict:
         "descricao": linha["descricao"],
         "parceiro_id": linha["parceiro_id"],
         "horas_previstas_centesimos": linha["horas_previstas_centesimos"],
+        "status": linha["status"],
+        "criado_em": linha["criado_em"],
+        "atualizado_em": linha["atualizado_em"],
+    }
+
+
+def linha_para_atividade(linha: sqlite3.Row) -> dict:
+    return {
+        "id": linha["id"],
+        "projeto_id": linha["projeto_id"],
+        "titulo": linha["titulo"],
+        "inicio": linha["inicio"],
+        "voluntario": linha["voluntario"],
+        "horas_previstas_centesimos": linha["horas_previstas_centesimos"],
+        "horas_realizadas_centesimos": linha["horas_realizadas_centesimos"],
         "status": linha["status"],
         "criado_em": linha["criado_em"],
         "atualizado_em": linha["atualizado_em"],
@@ -776,35 +791,7 @@ def relatorio_projeto(id: int = Path(..., ge=1)):
             "SELECT status, horas_previstas_centesimos, horas_realizadas_centesimos FROM atividades WHERE projeto_id = ?",
             (id,),
         ).fetchall()
-
-    planejadas = 0
-    concluidas = 0
-    canceladas = 0
-    horas_previstas = 0
-    horas_realizadas = 0
-
-    for item in linhas:
-        st = item["status"]
-        if st == "planejada":
-            planejadas += 1
-            horas_previstas += item["horas_previstas_centesimos"]
-        elif st == "concluida":
-            concluidas += 1
-            horas_previstas += item["horas_previstas_centesimos"]
-            horas_realizadas += item["horas_realizadas_centesimos"] or 0
-        elif st == "cancelada":
-            canceladas += 1
-
-    return {
-        "projeto_id": projeto["id"],
-        "status": projeto["status"],
-        "atividades_planejadas": planejadas,
-        "atividades_concluidas": concluidas,
-        "atividades_canceladas": canceladas,
-        "horas_previstas_centesimos": horas_previstas,
-        "horas_realizadas_centesimos": horas_realizadas,
-        "percentual_conclusao": percentual_half_up(horas_realizadas, horas_previstas),
-    }
+    return consolidar_relatorio(projeto["id"], projeto["status"], linhas)
 
 
 @app.post("/projetos/{id}/atividades", status_code=201)
@@ -855,18 +842,7 @@ def criar_atividade(
             linha = conn.execute(
                 "SELECT * FROM atividades WHERE id = ?", (cursor.lastrowid,)
             ).fetchone()
-            return {
-                "id": linha["id"],
-                "projeto_id": linha["projeto_id"],
-                "titulo": linha["titulo"],
-                "inicio": linha["inicio"],
-                "voluntario": linha["voluntario"],
-                "horas_previstas_centesimos": linha["horas_previstas_centesimos"],
-                "horas_realizadas_centesimos": linha["horas_realizadas_centesimos"],
-                "status": linha["status"],
-                "criado_em": linha["criado_em"],
-                "atualizado_em": linha["atualizado_em"],
-            }
+            return linha_para_atividade(linha)
 
         status_http, corpo = executar_operacao_idempotente(
             conn, rota, idempotency_key, dados.model_dump(), 201, inserir_atividade
@@ -943,22 +919,7 @@ def listar_atividades(
             [*parametros, tamanho, deslocamento],
         ).fetchall()
 
-    itens = [
-        {
-            "id": r["id"],
-            "projeto_id": r["projeto_id"],
-            "titulo": r["titulo"],
-            "inicio": r["inicio"],
-            "voluntario": r["voluntario"],
-            "horas_previstas_centesimos": r["horas_previstas_centesimos"],
-            "horas_realizadas_centesimos": r["horas_realizadas_centesimos"],
-            "status": r["status"],
-            "criado_em": r["criado_em"],
-            "atualizado_em": r["atualizado_em"],
-        }
-        for r in linhas
-    ]
-    return envelope_paginacao(itens, pagina, tamanho, total)
+    return envelope_paginacao([linha_para_atividade(r) for r in linhas], pagina, tamanho, total)
 
 
 @app.get("/atividades/{id}")
@@ -972,18 +933,7 @@ def detalhar_atividade(id: int = Path(..., ge=1)):
             "Recurso não encontrado",
             f"A atividade {id} não existe.",
         )
-    return {
-        "id": linha["id"],
-        "projeto_id": linha["projeto_id"],
-        "titulo": linha["titulo"],
-        "inicio": linha["inicio"],
-        "voluntario": linha["voluntario"],
-        "horas_previstas_centesimos": linha["horas_previstas_centesimos"],
-        "horas_realizadas_centesimos": linha["horas_realizadas_centesimos"],
-        "status": linha["status"],
-        "criado_em": linha["criado_em"],
-        "atualizado_em": linha["atualizado_em"],
-    }
+    return linha_para_atividade(linha)
 
 
 @app.put("/atividades/{id}")
@@ -1024,18 +974,7 @@ def atualizar_atividade(dados: AtividadeEntrada, id: int = Path(..., ge=1)):
         )
         linha = conn.execute("SELECT * FROM atividades WHERE id = ?", (id,)).fetchone()
 
-    return {
-        "id": linha["id"],
-        "projeto_id": linha["projeto_id"],
-        "titulo": linha["titulo"],
-        "inicio": linha["inicio"],
-        "voluntario": linha["voluntario"],
-        "horas_previstas_centesimos": linha["horas_previstas_centesimos"],
-        "horas_realizadas_centesimos": linha["horas_realizadas_centesimos"],
-        "status": linha["status"],
-        "criado_em": linha["criado_em"],
-        "atualizado_em": linha["atualizado_em"],
-    }
+    return linha_para_atividade(linha)
 
 
 @app.patch("/atividades/{id}/status")
@@ -1078,18 +1017,7 @@ def alterar_status_atividade(dados: AtividadeStatusPatch, id: int = Path(..., ge
         )
         linha = conn.execute("SELECT * FROM atividades WHERE id = ?", (id,)).fetchone()
 
-    return {
-        "id": linha["id"],
-        "projeto_id": linha["projeto_id"],
-        "titulo": linha["titulo"],
-        "inicio": linha["inicio"],
-        "voluntario": linha["voluntario"],
-        "horas_previstas_centesimos": linha["horas_previstas_centesimos"],
-        "horas_realizadas_centesimos": linha["horas_realizadas_centesimos"],
-        "status": linha["status"],
-        "criado_em": linha["criado_em"],
-        "atualizado_em": linha["atualizado_em"],
-    }
+    return linha_para_atividade(linha)
 
 
 @app.delete("/atividades/{id}", status_code=204)
