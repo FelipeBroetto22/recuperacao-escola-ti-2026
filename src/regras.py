@@ -1,7 +1,10 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import hashlib
 import json
 from pathlib import Path
 import re
+import sqlite3
+from typing import Callable
 
 PADRAO_EMAIL = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
 
@@ -33,6 +36,77 @@ def carregar_variante() -> dict:
 
 def agora_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def expira_idempotencia_iso(horas: int = 24) -> str:
+    return (datetime.now(timezone.utc) + timedelta(hours=horas)).isoformat(timespec="seconds")
+
+
+def hash_payload_canonico(payload: dict) -> str:
+    serializado = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(serializado.encode("utf-8")).hexdigest()
+
+
+def validar_chave_idempotencia(valor: str) -> str:
+    limpo = valor.strip()
+    if len(limpo) < 8 or len(limpo) > 100:
+        raise ErroDominio(
+            422,
+            "idempotency_key_invalida",
+            "Chave de idempotência inválida",
+            "O cabeçalho Idempotency-Key deve ter entre 8 e 100 caracteres.",
+        )
+    return limpo
+
+
+def executar_operacao_idempotente(
+    conn: sqlite3.Connection,
+    rota: str,
+    chave_bruta: str,
+    payload: dict,
+    status_sucesso: int,
+    acao: Callable[[str], dict],
+) -> tuple[int, dict]:
+    chave = validar_chave_idempotencia(chave_bruta)
+    payload_hash = hash_payload_canonico(payload)
+    instante = agora_iso()
+
+    conn.execute(
+        "DELETE FROM idempotencia WHERE rota = ? AND chave = ? AND expira_em <= ?",
+        (rota, chave, instante),
+    )
+    salvo = conn.execute(
+        "SELECT payload_hash, status_http, corpo_json FROM idempotencia WHERE rota = ? AND chave = ?",
+        (rota, chave),
+    ).fetchone()
+    if salvo:
+        if salvo["payload_hash"] != payload_hash:
+            raise ErroDominio(
+                409,
+                "idempotencia_conflito",
+                "Conflito de idempotência",
+                "A chave Idempotency-Key já foi utilizada com payload diferente nesta rota.",
+            )
+        return int(salvo["status_http"]), json.loads(salvo["corpo_json"])
+
+    corpo = acao(instante)
+    conn.execute(
+        """
+        INSERT INTO idempotencia
+            (rota, chave, payload_hash, estado, status_http, corpo_json, criado_em, expira_em)
+        VALUES (?, ?, ?, 'concluido', ?, ?, ?, ?)
+        """,
+        (
+            rota,
+            chave,
+            payload_hash,
+            status_sucesso,
+            json.dumps(corpo, ensure_ascii=False),
+            instante,
+            expira_idempotencia_iso(),
+        ),
+    )
+    return status_sucesso, corpo
 
 
 def normalizar_email(valor: str) -> str:

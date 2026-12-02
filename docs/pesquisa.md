@@ -27,6 +27,15 @@ O que mudou da RFC 7807 para a RFC 9457 e para que serve cada campo do envelope 
 - Decisão: centralizar os handlers em [src/app.py](../src/app.py) conforme [ADR-05](adr/ADR-05-formato-tratamento-erros.md), separando erros de JSON/query (`400`) dos erros de campos do body (`422` com array `errors`), descartando retornar `{"detail": "..."}` padrão do FastAPI.
 - Limitação: clientes simples precisam ler `code` além do status HTTP quando um mesmo código (`409` ou `422`) representa regras diferentes.
 
+## P04 — Semântica HTTP e idempotência
+
+Para que serve cada código HTTP usado na API e por que `POST` exige uma chave explícita de idempotência.
+- Contexto na prova: diferenciar criações síncronas (`201`), enfileiramento assíncrono (`202`), exclusão sem corpo (`204`), erros de sintaxe/query (`400`), inexistência (`404`), conflito de estado (`409`), falha semântica de campo (`422`), limite de taxa (`429`) e indisponibilidade externa (`503`).
+- Fontes (2026-12-01): https://www.rfc-editor.org/rfc/rfc9110 e https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Reference/Status
+- Aprendizado: a RFC 9110 define `GET`, `PUT` e `DELETE` como métodos naturalmente idempotentes pelo protocolo, enquanto `POST` não tem garantia nativa contra duplicação quando a resposta se perde num timeout de rede e o cliente repete o envio.
+- Decisão: devolver códigos HTTP estritos conforme cada regra em [src/app.py](../src/app.py) e exigir o cabeçalho `Idempotency-Key` nos três endpoints `POST` que criam projetos, atividades e eventos de publicação, descartando usar `200` genérico para tudo ou confiar que o cliente nunca repetirá um `POST`.
+- Limitação: o cliente precisa gerar uma chave única por intenção de criação e reutilizar a mesma chave apenas quando estiver repetindo aquela mesma operação.
+
 ## P05 — Dinheiro, horas e arredondamento
 
 Por que contas com `float` e `round()` dão diferença em horas e percentuais, e como arredondar sempre metade para cima.
@@ -42,7 +51,7 @@ Qual a diferença real entre ver o teste falhar antes de programar e escrever to
 - Contexto na prova: necessidade de resolver os 4 casos de debugging (`D01` a `D04`) sem mascarar sintomas e conduzir os ciclos obrigatórios de TDD na API.
 - Fontes (2026-11-29): https://martinfowler.com/bliki/TestDrivenDevelopment.html e https://docs.pytest.org/en/stable/how-to/assert.html
 - Aprendizado: Martin Fowler destaca que a etapa *Red* testa o próprio teste (um teste que nunca falhou pode estar passando por acidente, testando a condição errada) e que pular o *Refactor* acumula código confuso; já o guia do `pytest` mostra como validar valores e exceções específicas com `assert` direto e `pytest.raises(..., match=...)`.
-- Decisão: registrar primeiro o commit `test(red)` com os testes falhando antes do commit `feat(green)` / `fix(green)` e limpar duplicações no `refactor:`, rejeitando entregar código e teste juntos num único commit. Aplicado no PR `#7` e em [evidencias/tdd/ciclo-01.md](../evidencias/tdd/ciclo-01.md).
+- Decisão: registrar primeiro o commit `test(red)` com os testes falhando antes do commit `feat(green)` / `fix(green)` e limpar duplicações no `refactor:`, rejeitando entregar código e teste juntos num único commit. Aplicado no PR `#7`, em [evidencias/tdd/ciclo-01.md](../evidencias/tdd/ciclo-01.md) e em [evidencias/tdd/ciclo-02.md](../evidencias/tdd/ciclo-02.md).
 - Limitação: exige disciplina para não adiantar código de produção enquanto ainda está escrevendo o teste da fase vermelha.
 
 ## P07 — Pirâmide de testes e duplas de teste
@@ -54,11 +63,20 @@ Quando usar teste unitário puro, quando usar banco SQLite real e como simular A
 - Decisão: usar testes unitários para cálculos puros e integração com SQLite temporário (`tmp_path`) + `ThreadingHTTPServer` local para ViaCEP/webhook conforme [ADR-02](adr/ADR-02-estrategia-testes.md) e [tests/app/test_parceiros.py](../tests/app/test_parceiros.py), descartando mockar `sqlite3` ou usar internet.
 - Limitação: subir um `ThreadingHTTPServer` por teste adiciona alguns milissegundos na execução em comparação com funções mockadas em memória.
 
+## P09 — Idempotency-Key e atomicidade
+
+Como comparar payloads sem falso conflito por ordem de chaves JSON e evitar duplicação quando duas requisições idênticas chegam juntas.
+- Contexto na prova: garantir replay exato por 24 horas, `409 idempotencia_conflito` para corpo diferente, independência entre rotas e unicidade sob concorrência em `POST /projetos`, `POST /projetos/{id}/atividades` e `POST /projetos/{id}/publicacao`.
+- Fontes (2026-12-01): https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header e https://www.sqlite.org/lang_transaction.html
+- Aprendizado: a especificação IETF recomenda vincular a chave ao caminho da rota e à impressão digital (hash) do payload, rejeitando reutilização com corpo alterado (`409`/`422`); já a documentação do SQLite mostra que um `SELECT` comum antes de `INSERT` permite que duas conexões passem juntas, enquanto `BEGIN IMMEDIATE` serializa a escrita desde o início da transação.
+- Decisão: implementar `executar_operacao_idempotente()` em [src/regras.py](../src/regras.py) conforme [ADR-03](adr/ADR-03-idempotencia.md), usando `PRIMARY KEY (rota, chave)`, SHA-256 de `json.dumps(..., sort_keys=True)` e `BEGIN IMMEDIATE`, comprovado por `threading.Barrier(2)` em [tests/app/test_projetos.py](../tests/app/test_projetos.py) (`CT-16`), descartando cache em memória ou `SELECT` fora de transação de escrita.
+- Limitação: erros de validação anteriores à regra de negócio (`400`/`422`) não são gravados na tabela para não travar a chave quando o cliente apenas errou a formatação inicial.
+
 ## P12 — GitHub Flow, pull requests e revisão
 
 Como organizar branches e PRs trabalhando sozinho em uma semana e sem mexer na pasta `.github/`.
 - Contexto na prova: dividir a entrega em pelo menos 8 issues e 6 PRs mantendo a `main` íntegra e sem criar workflows novos.
 - Fontes (2026-11-25): https://www.atlassian.com/git/tutorials/comparing-workflows/feature-branch-workflow e https://docs.github.com/en/get-started/using-github/github-flow
 - Aprendizado: o guia da Atlassian mostra que fluxos maiores (como ter branch `develop` separada da `main`) servem para ciclos longos de release, enquanto o GitHub Flow usa branches curtas indo direto para a `main` via PR.
-- Decisão: abrir uma branch curta por issue (ex.: `docs/issue-2-planejamento`, `debug/issue-6-debugging`, `feat/issue-8-parceiros-viacep`), revisar o próprio diff no PR com `Closes #N` como aplicado nos PRs `#3`, `#5` e `#7`, descartando usar uma branch `develop` intermediária.
+- Decisão: abrir uma branch curta por issue (ex.: `docs/issue-2-planejamento`, `debug/issue-6-debugging`, `feat/issue-8-parceiros-viacep`, `feat/issue-10-projetos-idempotencia`), revisar o próprio diff no PR com `Closes #N` como aplicado nos PRs `#3`, `#5`, `#7` e `#9`, descartando usar uma branch `develop` intermediária.
 - Limitação: como não podemos criar workflows novos em `.github/`, preciso rodar o `pytest` no meu PC antes de abrir cada PR e usar o `/auto-correcao` que já existe na issue `#1`.
