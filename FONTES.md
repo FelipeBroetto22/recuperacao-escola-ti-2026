@@ -21,7 +21,7 @@
 | 3 | https://www.atlassian.com/git/tutorials/comparing-workflows/feature-branch-workflow | Funcionamento de feature branches vs fluxos com develop | `docs/pesquisa.md` (P12) |
 | 4 | https://docs.github.com/en/get-started/using-github/github-flow | Uso de branches curtas e PRs direto na main | `docs/pesquisa.md` (P12) e fluxo de PRs |
 | 5 | https://www.rfc-editor.org/rfc/rfc9457 | Campos do formato `application/problem+json` para respostas de erro | `docs/constitution.md`, `src/app.py` e `docs/pesquisa.md` (P03) |
-| 6 | https://www.rfc-editor.org/rfc/rfc9110 | Semântica dos códigos HTTP (201, 202, 204, 400, 404, 409, 422, 429, 503) | `docs/spec.md`, `src/app.py` e `docs/pesquisa.md` (P04) |
+| 6 | https://www.rfc-editor.org/rfc/rfc9110 | Semântica dos códigos HTTP e cabeçalho `Retry-After` | `docs/spec.md`, `src/integracoes.py` e `docs/pesquisa.md` (P04, P08) |
 | 7 | https://viacep.com.br/ | Formato da URL de consulta de CEP e retorno `{"erro": true}` | `docs/spec.md`, `docs/plan.md` e `src/integracoes.py` |
 | 8 | https://docs.python.org/3.12/library/decimal.html | Arredondamento `ROUND_HALF_UP` sem ponto flutuante para percentuais | `docs/constitution.md`, `debug/casos.py`, `src/regras.py` e `docs/pesquisa.md` (P05) |
 | 9 | https://docs.python.org/3.12/library/sqlite3.html | Conexão nativa com SQLite, `IntegrityError` e queries parametrizadas com `?` | `docs/constitution.md`, `src/banco.py` e `docs/pesquisa.md` (P11) |
@@ -34,7 +34,7 @@
 | 16 | https://developer.mozilla.org/pt-BR/docs/Web/HTTP/Reference/Status | Consulta em português dos códigos de status HTTP | `docs/spec.md`, `docs/adr/ADR-05-formato-tratamento-erros.md` e `docs/pesquisa.md` (P04) |
 | 17 | https://fastapi.tiangolo.com/pt/tutorial/handling-errors/ | Documentação em português do FastAPI sobre tratamento de erros | `docs/adr/ADR-05-formato-tratamento-erros.md` e `src/app.py` |
 | 18 | https://fastapi.tiangolo.com/pt/tutorial/testing/ | Documentação em português do FastAPI sobre testes locais | `docs/adr/ADR-02-estrategia-testes.md` e `tests/app/test_parceiros.py` |
-| 19 | https://aws.amazon.com/pt/builders-library/timeouts-retries-and-backoff-with-jitter/ | Artigo em português sobre timeout, backoff exponencial e jitter | `docs/adr/ADR-04-retentativas-webhook.md` |
+| 19 | https://aws.amazon.com/pt/builders-library/timeouts-retries-and-backoff-with-jitter/ | Artigo em português sobre timeout, backoff exponencial e jitter | `docs/adr/ADR-04-retentativas-webhook.md`, `src/integracoes.py` e `docs/pesquisa.md` (P08) |
 | 20 | https://spec.openapis.org/oas/v3.1.0.html | Estrutura oficial do OpenAPI 3.1.0, campos nulos e uso de `oneOf` | `docs/openapi.yaml` e `docs/pesquisa.md` (P02) |
 | 21 | https://yaml.org/spec/1.2.2/ | Regras de indentação, listas e mapeamentos na sintaxe YAML | `docs/openapi.yaml` |
 | 22 | https://swagger.io/docs/specification/v3_0/basic-structure/ | Organização de `paths`, `components` e reaproveitamento com `$ref` em YAML | `docs/openapi.yaml` e `docs/pesquisa.md` (P02) |
@@ -43,10 +43,14 @@
 | 25 | https://martinfowler.com/bliki/TestDrivenDevelopment.html | Papel das fases Red, Green e Refactor no TDD | `docs/pesquisa.md` (P06) |
 | 26 | https://docs.pytest.org/en/stable/how-to/assert.html | Uso de `assert` e `pytest.raises` para validar erros esperados | `debug/test_debug.py` e `docs/pesquisa.md` (P06) |
 | 27 | https://www.rfc-editor.org/rfc/rfc7807 | Versão anterior do Problem Details comparada com a RFC 9457 | `docs/pesquisa.md` (P03) |
-| 28 | https://docs.python.org/3.12/library/http.server.html | Servidor HTTP local em `127.0.0.1` para simular ViaCEP nos testes sem internet | `tests/app/test_parceiros.py` e `docs/pesquisa.md` (P07) |
+| 28 | https://docs.python.org/3.12/library/http.server.html | Servidor HTTP local em `127.0.0.1` para simular ViaCEP e Webhook sem internet | `tests/app/test_parceiros.py`, `tests/app/test_webhook.py` e `docs/pesquisa.md` (P07) |
 | 29 | https://www.python-httpx.org/advanced/timeouts/ | Configuração explícita de timeout de conexão e leitura no cliente HTTPX | `src/integracoes.py` |
 | 30 | https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header | Especificação do cabeçalho `Idempotency-Key`, escopo por rota e conflito de payload | `docs/adr/ADR-03-idempotencia.md`, `src/regras.py` e `docs/pesquisa.md` (P09) |
 | 31 | https://docs.pydantic.dev/latest/concepts/validators/ | Uso de `@field_validator` e `@model_validator` para regras condicionais de campos | `src/app.py` (`AtividadeStatusPatch`) |
+| 32 | https://docs.python.org/3.12/library/hmac.html | Geração de `HMAC-SHA256` e comparação segura com `hmac.compare_digest` | `src/integracoes.py` e `docs/pesquisa.md` (P10) |
+| 33 | https://docs.github.com/pt/webhooks/using-webhooks/validating-webhook-deliveries | Validação de entregas de webhook sobre o corpo bruto e proteção contra replay | `src/integracoes.py`, `tests/app/test_webhook.py` e `docs/pesquisa.md` (P10) |
+| 34 | https://docs.python.org/3.12/library/logging.html | Níveis de log e registro estruturado com `correlation_id` em Python | `src/app.py`, `src/integracoes.py` e `docs/pesquisa.md` (P14) |
+| 35 | https://owasp.org/API-Security/editions/2023/en/0x11-t10/ | Boas práticas OWASP para não expor segredos, stack traces ou dados sensíveis | `src/app.py`, `src/integracoes.py` e `docs/pesquisa.md` (P14) |
 
 *(Ex.: `https://docs.oracle.com/...` → sintaxe de `Optional` → `plan.md` na
 seção de decisões. Esse link é ILUSTRATIVO — fora de linha numerada não
@@ -71,6 +75,7 @@ conta. Se nenhum site foi consultado, escreva: **"Nenhum site consultado."**)*
 | 1 | https://share.gemini.google/U2Lwm3EOPL96 | Geração e explicação da sintaxe do diagrama ER em Mermaid das 5 tabelas (`docs/plan.md`) |
 | 2 | https://share.gemini.google/l6y5tVqVnOhI | Consulta sobre `BEGIN IMMEDIATE` vs `SELECT` concorrente no SQLite, hash canônico JSON (`sort_keys=True`) e escopo por rota na `Idempotency-Key` (`src/banco.py`, `src/regras.py` e `src/app.py`) |
 | 3 | https://share.gemini.google/ni5CrRmFN4kS | Continuação da consulta sobre normalização de datas ISO-8601 em UTC com largura fixa para `ORDER BY` no SQLite e uso de `@model_validator(mode='after')` no Pydantic v2 (`src/regras.py` e `src/app.py`) |
+| 4 | https://share.gemini.google/xIi8ymR2jAlH | Continuação da consulta sobre assinatura `HMAC-SHA256` em bytes brutos com `hmac.compare_digest` e worker de Outbox com backoff exponencial, jitter e teto em `Retry-After` fora de transação aberta (`src/integracoes.py` e `docs/pesquisa.md` P08, P10) |
 
 *(Se nenhuma IA foi utilizada, escreva: **"Nenhuma IA utilizada."**)*
 

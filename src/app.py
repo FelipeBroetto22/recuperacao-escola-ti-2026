@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import json
 import logging
 import sqlite3
 from typing import Literal
@@ -18,7 +19,7 @@ from pydantic import (
 )
 
 from src.banco import conexao_leitura, inicializar_banco, transacao_escrita
-from src.integracoes import consultar_cep
+from src.integracoes import consultar_cep, obter_config_webhook
 from src.regras import (
     ErroDominio,
     agora_iso,
@@ -318,6 +319,20 @@ def linha_para_atividade(linha: sqlite3.Row) -> dict:
         "horas_previstas_centesimos": linha["horas_previstas_centesimos"],
         "horas_realizadas_centesimos": linha["horas_realizadas_centesimos"],
         "status": linha["status"],
+        "criado_em": linha["criado_em"],
+        "atualizado_em": linha["atualizado_em"],
+    }
+
+
+def linha_para_evento(linha: sqlite3.Row) -> dict:
+    return {
+        "id": linha["id"],
+        "projeto_id": linha["projeto_id"],
+        "tipo": linha["tipo"],
+        "status": linha["status"],
+        "tentativas": linha["tentativas"],
+        "ultimo_erro": linha["ultimo_erro"],
+        "proxima_tentativa_em": linha["proxima_tentativa_em"],
         "criado_em": linha["criado_em"],
         "atualizado_em": linha["atualizado_em"],
     }
@@ -1040,3 +1055,102 @@ def remover_atividade(id: int = Path(..., ge=1)):
             )
         conn.execute("DELETE FROM atividades WHERE id = ?", (id,))
     return Response(status_code=204)
+
+
+@app.post("/projetos/{id}/publicacao", status_code=202)
+async def publicar_projeto(
+    request: Request,
+    id: int = Path(..., ge=1),
+    idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=8, max_length=100),
+):
+    corpo_bruto = await request.body()
+    payload_idem: dict = {"projeto_id": id}
+    if corpo_bruto.strip():
+        try:
+            extra = json.loads(corpo_bruto)
+        except ValueError as erro:
+            raise ErroDominio(
+                400, "json_invalido", "JSON inválido", "O corpo da requisição contém JSON malformado."
+            ) from erro
+        if not isinstance(extra, dict):
+            raise ErroDominio(
+                422, "validacao_falhou", "Erro de validação", "O corpo opcional deve ser um objeto JSON."
+            )
+        payload_idem["body"] = extra
+
+    rota = f"{request.method} {request.url.path}"
+    with transacao_escrita() as conn:
+        def enfileirar_evento(instante: str) -> dict:
+            projeto = conn.execute(
+                "SELECT id, titulo, parceiro_id, status FROM projetos WHERE id = ?", (id,)
+            ).fetchone()
+            if not projeto:
+                raise ErroDominio(
+                    404,
+                    "projeto_nao_encontrado",
+                    "Recurso não encontrado",
+                    f"O projeto {id} não existe.",
+                )
+            if projeto["status"] != "ativo":
+                raise ErroDominio(
+                    409,
+                    "projeto_nao_publicavel",
+                    "Conflito de negócio",
+                    "Somente projetos ativos podem ser publicados.",
+                )
+
+            obter_config_webhook()
+
+            evento_id = f"01J{uuid.uuid4().hex[:23].upper()}"
+            evento_payload = {
+                "id": evento_id,
+                "tipo": "projeto.publicado",
+                "ocorrido_em": instante,
+                "projeto": {
+                    "id": projeto["id"],
+                    "titulo": projeto["titulo"],
+                    "parceiro_id": projeto["parceiro_id"],
+                },
+            }
+            conn.execute(
+                """
+                INSERT INTO outbox_eventos
+                    (id, projeto_id, tipo, payload_json, status, tentativas,
+                     ultimo_erro, proxima_tentativa_em, criado_em, atualizado_em)
+                VALUES (?, ?, 'projeto.publicado', ?, 'pendente', 0, NULL, ?, ?, ?)
+                """,
+                (
+                    evento_id,
+                    projeto["id"],
+                    json.dumps(evento_payload, separators=(",", ":"), ensure_ascii=False),
+                    instante,
+                    instante,
+                    instante,
+                ),
+            )
+            return {
+                "evento_id": evento_id,
+                "projeto_id": projeto["id"],
+                "status": "pendente",
+            }
+
+        status_http, corpo = executar_operacao_idempotente(
+            conn, rota, idempotency_key, payload_idem, 202, enfileirar_evento
+        )
+    return JSONResponse(status_code=status_http, content=corpo)
+
+
+@app.get("/integracoes/eventos/{evento_id}")
+def consultar_evento_integracao(evento_id: str = Path(..., min_length=3, max_length=64)):
+    with conexao_leitura() as conn:
+        linha = conn.execute(
+            "SELECT * FROM outbox_eventos WHERE id = ?", (evento_id,)
+        ).fetchone()
+    if not linha:
+        raise ErroDominio(
+            404,
+            "evento_nao_encontrado",
+            "Recurso não encontrado",
+            f"O evento {evento_id} não existe.",
+        )
+    return linha_para_evento(linha)
