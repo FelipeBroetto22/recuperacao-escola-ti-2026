@@ -42,7 +42,7 @@ Por que contas com `float` e `round()` dão diferença em horas e percentuais, e
 - Contexto na prova: o caso `D01` e o relatório `GET /projetos/{id}/relatorio` (`RF-08`) acumulam horas e exigem percentual em duas casas decimais com regra `half-up`.
 - Fontes (2026-11-29): https://docs.python.org/3.12/tutorial/floatingpoint.html e https://docs.python.org/3.12/library/decimal.html
 - Aprendizado: o tutorial oficial mostra que frações decimais como `0.1` ou `2.675` não têm representação exata em binário (`2.675` vira `2.67499999999999982...`), fazendo `round(2.675, 2)` cair para `2.67`; além disso, o `round()` padrão usa *round-half-to-even* (`round(3.125, 2)` vira `3.12`). Já a documentação do módulo `decimal` mostra como operar em base 10 exata com `ROUND_HALF_UP`.
-- Decisão: guardar horas na API sempre como inteiros em centésimos (`125` = 1h15) e calcular percentuais usando `Decimal` + `quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)`, rejeitando `float` e `round()`. Aplicado em [debug/casos.py](../debug/casos.py) e testado em [debug/test_debug.py](../debug/test_debug.py) (`CT-01`).
+- Decisão: guardar horas na API sempre como inteiros em centésimos (`125` = 1h15) e calcular percentuais usando `Decimal` + `quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)`, rejeitando `float` e `round()`. Aplicado em [debug/casos.py](../debug/casos.py), [src/regras.py](../src/regras.py) e testado em [tests/app/test_atividades.py](../tests/app/test_atividades.py) (`CT-26`).
 - Limitação: operações com `Decimal` são mais verbosas e lentas em CPU do que `float`, mas para relatórios administrativos o ganho de exatidão compensa totalmente.
 
 ## P06 — TDD e ciclo red–green–refactor
@@ -51,7 +51,7 @@ Qual a diferença real entre ver o teste falhar antes de programar e escrever to
 - Contexto na prova: necessidade de resolver os 4 casos de debugging (`D01` a `D04`) sem mascarar sintomas e conduzir os ciclos obrigatórios de TDD na API.
 - Fontes (2026-11-29): https://martinfowler.com/bliki/TestDrivenDevelopment.html e https://docs.pytest.org/en/stable/how-to/assert.html
 - Aprendizado: Martin Fowler destaca que a etapa *Red* testa o próprio teste (um teste que nunca falhou pode estar passando por acidente, testando a condição errada) e que pular o *Refactor* acumula código confuso; já o guia do `pytest` mostra como validar valores e exceções específicas com `assert` direto e `pytest.raises(..., match=...)`.
-- Decisão: registrar primeiro o commit `test(red)` com os testes falhando antes do commit `feat(green)` / `fix(green)` e limpar duplicações no `refactor:`, rejeitando entregar código e teste juntos num único commit. Aplicado no PR `#7`, em [evidencias/tdd/ciclo-01.md](../evidencias/tdd/ciclo-01.md) e em [evidencias/tdd/ciclo-02.md](../evidencias/tdd/ciclo-02.md).
+- Decisão: registrar primeiro o commit `test(red)` com os testes falhando antes do commit `feat(green)` / `fix(green)` e limpar duplicações no `refactor:`, rejeitando entregar código e teste juntos num único commit. Aplicado nos três ciclos em [evidencias/tdd/ciclo-01.md](../evidencias/tdd/ciclo-01.md), [ciclo-02.md](../evidencias/tdd/ciclo-02.md) e [ciclo-03.md](../evidencias/tdd/ciclo-03.md).
 - Limitação: exige disciplina para não adiantar código de produção enquanto ainda está escrevendo o teste da fase vermelha.
 
 ## P07 — Pirâmide de testes e duplas de teste
@@ -72,11 +72,20 @@ Como comparar payloads sem falso conflito por ordem de chaves JSON e evitar dupl
 - Decisão: implementar `executar_operacao_idempotente()` em [src/regras.py](../src/regras.py) conforme [ADR-03](adr/ADR-03-idempotencia.md), usando `PRIMARY KEY (rota, chave)`, SHA-256 de `json.dumps(..., sort_keys=True)` e `BEGIN IMMEDIATE`, comprovado por `threading.Barrier(2)` em [tests/app/test_projetos.py](../tests/app/test_projetos.py) (`CT-16`), descartando cache em memória ou `SELECT` fora de transação de escrita.
 - Limitação: erros de validação anteriores à regra de negócio (`400`/`422`) não são gravados na tabela para não travar a chave quando o cliente apenas errou a formatação inicial.
 
+## P11 — Transações, constraints e concorrência
+
+Por que travas em memória (`threading.Lock`) não bastam numa API web e como tratar conflitos de integridade direto no banco.
+- Contexto na prova: impedir e-mails duplicados em parceiros (`CT-08`), criações duplicadas com mesma chave (`CT-16`) e finalizações concorrentes da mesma atividade (`CT-25`) sem vazar erros internos de SQL.
+- Fontes (2026-12-01): https://www.sqlite.org/lang_createtable.html e https://docs.python.org/3.12/library/sqlite3.html
+- Aprendizado: um `threading.Lock` protege apenas threads dentro de um único processo Python; se a aplicação subir múltiplos processos workers, cada processo terá sua própria memória e deixará passar gravações conflitantes. Já constraints `UNIQUE`, `PRIMARY KEY` e `FOREIGN KEY ... ON DELETE RESTRICT` no banco valem para qualquer processo que acesse o arquivo SQLite, levantando `sqlite3.IntegrityError` quando violadas.
+- Decisão: ativar `PRAGMA foreign_keys = ON`, `PRAGMA busy_timeout = 5000`, `BEGIN IMMEDIATE` em [src/banco.py](../src/banco.py) e capturar `sqlite3.IntegrityError` em [src/app.py](../src/app.py) convertendo para `409` padronizado conforme [ADR-01](adr/ADR-01-persistencia-transacoes.md), descartando depender apenas de `Lock` em memória.
+- Limitação: como o SQLite trava o arquivo inteiro durante cada escrita (`BEGIN IMMEDIATE`), ele atende bem uma instância em volume único, mas para múltiplos servidores separados seria necessário migrar para PostgreSQL.
+
 ## P12 — GitHub Flow, pull requests e revisão
 
 Como organizar branches e PRs trabalhando sozinho em uma semana e sem mexer na pasta `.github/`.
 - Contexto na prova: dividir a entrega em pelo menos 8 issues e 6 PRs mantendo a `main` íntegra e sem criar workflows novos.
 - Fontes (2026-11-25): https://www.atlassian.com/git/tutorials/comparing-workflows/feature-branch-workflow e https://docs.github.com/en/get-started/using-github/github-flow
 - Aprendizado: o guia da Atlassian mostra que fluxos maiores (como ter branch `develop` separada da `main`) servem para ciclos longos de release, enquanto o GitHub Flow usa branches curtas indo direto para a `main` via PR.
-- Decisão: abrir uma branch curta por issue (ex.: `docs/issue-2-planejamento`, `debug/issue-6-debugging`, `feat/issue-8-parceiros-viacep`, `feat/issue-10-projetos-idempotencia`), revisar o próprio diff no PR com `Closes #N` como aplicado nos PRs `#3`, `#5`, `#7` e `#9`, descartando usar uma branch `develop` intermediária.
+- Decisão: abrir uma branch curta por issue (ex.: `docs/issue-2-planejamento`, `debug/issue-6-debugging`, `feat/issue-8-parceiros-viacep`, `feat/issue-10-projetos-idempotencia`, `feat/issue-12-atividades-relatorio`), revisar o próprio diff no PR com `Closes #N` como aplicado nos PRs `#3`, `#5`, `#7`, `#9` e `#11`, descartando usar uma branch `develop` intermediária.
 - Limitação: como não podemos criar workflows novos em `.github/`, preciso rodar o `pytest` no meu PC antes de abrir cada PR e usar o `/auto-correcao` que já existe na issue `#1`.
