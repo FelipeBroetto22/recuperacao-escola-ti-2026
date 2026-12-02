@@ -1,12 +1,14 @@
 from contextlib import asynccontextmanager
+import json
 import logging
 import sqlite3
+from typing import Literal
 import uuid
 
-from fastapi import FastAPI, Path, Query, Request, Response
+from fastapi import FastAPI, Header, Path, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, field_validator
 
 from src.banco import conexao_leitura, inicializar_banco, transacao_escrita
 from src.integracoes import consultar_cep
@@ -15,6 +17,8 @@ from src.regras import (
     agora_iso,
     carregar_variante,
     envelope_paginacao,
+    expira_idempotencia_iso,
+    hash_payload_canonico,
     normalizar_email,
 )
 
@@ -182,6 +186,37 @@ class ParceiroPatch(BaseModel):
     ativo: StrictBool
 
 
+class ProjetoEntrada(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    titulo: str = Field(..., min_length=3, max_length=120)
+    descricao: str = Field(..., min_length=10, max_length=2000)
+    parceiro_id: StrictInt = Field(..., ge=1)
+    horas_previstas_centesimos: StrictInt = Field(..., ge=100, le=1_000_000)
+
+    @field_validator("titulo")
+    @classmethod
+    def validar_titulo(cls, valor: str) -> str:
+        limpo = valor.strip()
+        if len(limpo) < 3 or len(limpo) > 120:
+            raise ValueError("Título deve ter entre 3 e 120 caracteres úteis")
+        return limpo
+
+    @field_validator("descricao")
+    @classmethod
+    def validar_descricao(cls, valor: str) -> str:
+        limpo = valor.strip()
+        if len(limpo) < 10 or len(limpo) > 2000:
+            raise ValueError("Descrição deve ter entre 10 e 2000 caracteres úteis")
+        return limpo
+
+
+class ProjetoStatusPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["rascunho", "ativo", "encerrado"]
+
+
 def linha_para_parceiro(linha: sqlite3.Row) -> dict:
     return {
         "id": linha["id"],
@@ -197,6 +232,18 @@ def linha_para_parceiro(linha: sqlite3.Row) -> dict:
         "criado_em": linha["criado_em"],
         "atualizado_em": linha["atualizado_em"],
     }
+
+
+def validar_chave_idempotencia(valor: str) -> str:
+    limpo = valor.strip()
+    if len(limpo) < 8 or len(limpo) > 100:
+        raise ErroDominio(
+            422,
+            "idempotency_key_invalida",
+            "Chave de idempotência inválida",
+            "O cabeçalho Idempotency-Key deve ter entre 8 e 100 caracteres.",
+        )
+    return limpo
 
 
 @app.get("/saude")
@@ -410,4 +457,342 @@ def remover_parceiro(id: int = Path(..., ge=1)):
                 "Parceiro possui projetos vinculados e não pode ser excluído.",
             )
         conn.execute("DELETE FROM parceiros WHERE id = ?", (id,))
+    return Response(status_code=204)
+
+
+@app.post("/projetos", status_code=201)
+def criar_projeto(
+    dados: ProjetoEntrada,
+    request: Request,
+    idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=8, max_length=100),
+):
+    chave = validar_chave_idempotencia(idempotency_key)
+    rota = f"{request.method} {request.url.path}"
+    payload_hash = hash_payload_canonico(dados.model_dump())
+    instante = agora_iso()
+
+    with transacao_escrita() as conn:
+        conn.execute(
+            "DELETE FROM idempotencia WHERE rota = ? AND chave = ? AND expira_em <= ?",
+            (rota, chave, instante),
+        )
+        salvo = conn.execute(
+            "SELECT payload_hash, status_http, corpo_json FROM idempotencia WHERE rota = ? AND chave = ?",
+            (rota, chave),
+        ).fetchone()
+        if salvo:
+            if salvo["payload_hash"] != payload_hash:
+                raise ErroDominio(
+                    409,
+                    "idempotencia_conflito",
+                    "Conflito de idempotência",
+                    "A chave Idempotency-Key já foi utilizada com payload diferente nesta rota.",
+                )
+            return JSONResponse(
+                status_code=salvo["status_http"], content=json.loads(salvo["corpo_json"])
+            )
+
+        parceiro = conn.execute(
+            "SELECT id, ativo FROM parceiros WHERE id = ?", (dados.parceiro_id,)
+        ).fetchone()
+        if not parceiro:
+            raise ErroDominio(
+                404,
+                "parceiro_nao_encontrado",
+                "Recurso não encontrado",
+                f"O parceiro {dados.parceiro_id} não existe.",
+            )
+        if not parceiro["ativo"]:
+            raise ErroDominio(
+                409,
+                "parceiro_inativo",
+                "Conflito de negócio",
+                "Parceiro inativo não pode receber novos projetos.",
+            )
+
+        cursor = conn.execute(
+            """
+            INSERT INTO projetos
+                (parceiro_id, titulo, descricao, horas_previstas_centesimos, status, criado_em, atualizado_em)
+            VALUES (?, ?, ?, ?, 'rascunho', ?, ?)
+            """,
+            (
+                dados.parceiro_id,
+                dados.titulo,
+                dados.descricao,
+                dados.horas_previstas_centesimos,
+                instante,
+                instante,
+            ),
+        )
+        linha = conn.execute(
+            "SELECT * FROM projetos WHERE id = ?", (cursor.lastrowid,)
+        ).fetchone()
+        corpo = {
+            "id": linha["id"],
+            "titulo": linha["titulo"],
+            "descricao": linha["descricao"],
+            "parceiro_id": linha["parceiro_id"],
+            "horas_previstas_centesimos": linha["horas_previstas_centesimos"],
+            "status": linha["status"],
+            "criado_em": linha["criado_em"],
+            "atualizado_em": linha["atualizado_em"],
+        }
+        conn.execute(
+            """
+            INSERT INTO idempotencia
+                (rota, chave, payload_hash, estado, status_http, corpo_json, criado_em, expira_em)
+            VALUES (?, ?, ?, 'concluido', 201, ?, ?, ?)
+            """,
+            (
+                rota,
+                chave,
+                payload_hash,
+                json.dumps(corpo, ensure_ascii=False),
+                instante,
+                expira_idempotencia_iso(),
+            ),
+        )
+
+    return corpo
+
+
+@app.get("/projetos")
+def listar_projetos(
+    pagina: int = Query(default=1, ge=1),
+    tamanho: int = Query(default=LIMITE_PAGINACAO, ge=1, le=50),
+    status: str | None = Query(default=None),
+    parceiro_id: int | None = Query(default=None, ge=1),
+):
+    filtros = []
+    parametros = []
+
+    if status is not None:
+        if status not in ("rascunho", "ativo", "encerrado"):
+            raise ErroDominio(
+                400,
+                "parametro_invalido",
+                "Parâmetro inválido",
+                "O filtro status aceita somente rascunho, ativo ou encerrado.",
+            )
+        filtros.append("status = ?")
+        parametros.append(status)
+
+    if parceiro_id is not None:
+        filtros.append("parceiro_id = ?")
+        parametros.append(parceiro_id)
+
+    clausula_where = f"WHERE {' AND '.join(filtros)}" if filtros else ""
+    deslocamento = (pagina - 1) * tamanho
+
+    with conexao_leitura() as conn:
+        total = conn.execute(
+            f"SELECT COUNT(*) FROM projetos {clausula_where}", parametros
+        ).fetchone()[0]
+        linhas = conn.execute(
+            f"SELECT * FROM projetos {clausula_where} ORDER BY id ASC LIMIT ? OFFSET ?",
+            [*parametros, tamanho, deslocamento],
+        ).fetchall()
+
+    itens = [
+        {
+            "id": r["id"],
+            "titulo": r["titulo"],
+            "descricao": r["descricao"],
+            "parceiro_id": r["parceiro_id"],
+            "horas_previstas_centesimos": r["horas_previstas_centesimos"],
+            "status": r["status"],
+            "criado_em": r["criado_em"],
+            "atualizado_em": r["atualizado_em"],
+        }
+        for r in linhas
+    ]
+    return envelope_paginacao(itens, pagina, tamanho, total)
+
+
+@app.get("/projetos/{id}")
+def detalhar_projeto(id: int = Path(..., ge=1)):
+    with conexao_leitura() as conn:
+        linha = conn.execute("SELECT * FROM projetos WHERE id = ?", (id,)).fetchone()
+    if not linha:
+        raise ErroDominio(
+            404, "projeto_nao_encontrado", "Recurso não encontrado", f"O projeto {id} não existe."
+        )
+    return {
+        "id": linha["id"],
+        "titulo": linha["titulo"],
+        "descricao": linha["descricao"],
+        "parceiro_id": linha["parceiro_id"],
+        "horas_previstas_centesimos": linha["horas_previstas_centesimos"],
+        "status": linha["status"],
+        "criado_em": linha["criado_em"],
+        "atualizado_em": linha["atualizado_em"],
+    }
+
+
+@app.put("/projetos/{id}")
+def atualizar_projeto(dados: ProjetoEntrada, id: int = Path(..., ge=1)):
+    instante = agora_iso()
+    with transacao_escrita() as conn:
+        atual = conn.execute("SELECT * FROM projetos WHERE id = ?", (id,)).fetchone()
+        if not atual:
+            raise ErroDominio(
+                404, "projeto_nao_encontrado", "Recurso não encontrado", f"O projeto {id} não existe."
+            )
+        if atual["status"] != "rascunho":
+            raise ErroDominio(
+                409,
+                "projeto_nao_editavel",
+                "Conflito de negócio",
+                "Somente projetos em rascunho podem ser editados.",
+            )
+
+        parceiro = conn.execute(
+            "SELECT id, ativo FROM parceiros WHERE id = ?", (dados.parceiro_id,)
+        ).fetchone()
+        if not parceiro:
+            raise ErroDominio(
+                404,
+                "parceiro_nao_encontrado",
+                "Recurso não encontrado",
+                f"O parceiro {dados.parceiro_id} não existe.",
+            )
+        if not parceiro["ativo"]:
+            raise ErroDominio(
+                409,
+                "parceiro_inativo",
+                "Conflito de negócio",
+                "Parceiro inativo não pode ser vinculado ao projeto.",
+            )
+
+        conn.execute(
+            """
+            UPDATE projetos
+            SET titulo = ?, descricao = ?, parceiro_id = ?,
+                horas_previstas_centesimos = ?, atualizado_em = ?
+            WHERE id = ?
+            """,
+            (
+                dados.titulo,
+                dados.descricao,
+                dados.parceiro_id,
+                dados.horas_previstas_centesimos,
+                instante,
+                id,
+            ),
+        )
+        linha = conn.execute("SELECT * FROM projetos WHERE id = ?", (id,)).fetchone()
+
+    return {
+        "id": linha["id"],
+        "titulo": linha["titulo"],
+        "descricao": linha["descricao"],
+        "parceiro_id": linha["parceiro_id"],
+        "horas_previstas_centesimos": linha["horas_previstas_centesimos"],
+        "status": linha["status"],
+        "criado_em": linha["criado_em"],
+        "atualizado_em": linha["atualizado_em"],
+    }
+
+
+@app.patch("/projetos/{id}/status")
+def alterar_status_projeto(dados: ProjetoStatusPatch, id: int = Path(..., ge=1)):
+    instante = agora_iso()
+    with transacao_escrita() as conn:
+        atual = conn.execute("SELECT * FROM projetos WHERE id = ?", (id,)).fetchone()
+        if not atual:
+            raise ErroDominio(
+                404, "projeto_nao_encontrado", "Recurso não encontrado", f"O projeto {id} não existe."
+            )
+
+        origem = atual["status"]
+        destino = dados.status
+        if (origem, destino) not in (("rascunho", "ativo"), ("ativo", "encerrado")):
+            raise ErroDominio(
+                409,
+                "transicao_status_invalida",
+                "Conflito de negócio",
+                f"Transição de '{origem}' para '{destino}' não é permitida.",
+            )
+
+        if destino == "ativo":
+            parceiro = conn.execute(
+                "SELECT ativo FROM parceiros WHERE id = ?", (atual["parceiro_id"],)
+            ).fetchone()
+            if not parceiro or not parceiro["ativo"]:
+                raise ErroDominio(
+                    409,
+                    "parceiro_inativo",
+                    "Conflito de negócio",
+                    "Não é possível ativar projeto de parceiro inativo.",
+                )
+            planejadas = conn.execute(
+                "SELECT COUNT(*) FROM atividades WHERE projeto_id = ? AND status = 'planejada'",
+                (id,),
+            ).fetchone()[0]
+            if planejadas == 0:
+                raise ErroDominio(
+                    409,
+                    "projeto_sem_atividade_planejada",
+                    "Conflito de negócio",
+                    "Ativação exige pelo menos uma atividade planejada.",
+                )
+
+        if destino == "encerrado":
+            pendentes = conn.execute(
+                "SELECT COUNT(*) FROM atividades WHERE projeto_id = ? AND status = 'planejada'",
+                (id,),
+            ).fetchone()[0]
+            if pendentes > 0:
+                raise ErroDominio(
+                    409,
+                    "projeto_com_atividades_planejadas",
+                    "Conflito de negócio",
+                    "Encerramento exige que não existam atividades planejadas.",
+                )
+
+        conn.execute(
+            "UPDATE projetos SET status = ?, atualizado_em = ? WHERE id = ?",
+            (destino, instante, id),
+        )
+        linha = conn.execute("SELECT * FROM projetos WHERE id = ?", (id,)).fetchone()
+
+    return {
+        "id": linha["id"],
+        "titulo": linha["titulo"],
+        "descricao": linha["descricao"],
+        "parceiro_id": linha["parceiro_id"],
+        "horas_previstas_centesimos": linha["horas_previstas_centesimos"],
+        "status": linha["status"],
+        "criado_em": linha["criado_em"],
+        "atualizado_em": linha["atualizado_em"],
+    }
+
+
+@app.delete("/projetos/{id}", status_code=204)
+def remover_projeto(id: int = Path(..., ge=1)):
+    with transacao_escrita() as conn:
+        atual = conn.execute("SELECT id, status FROM projetos WHERE id = ?", (id,)).fetchone()
+        if not atual:
+            raise ErroDominio(
+                404, "projeto_nao_encontrado", "Recurso não encontrado", f"O projeto {id} não existe."
+            )
+        if atual["status"] != "rascunho":
+            raise ErroDominio(
+                409,
+                "projeto_nao_editavel",
+                "Conflito de negócio",
+                "Somente projetos em rascunho podem ser excluídos.",
+            )
+        qtd_atividades = conn.execute(
+            "SELECT COUNT(*) FROM atividades WHERE projeto_id = ?", (id,)
+        ).fetchone()[0]
+        if qtd_atividades > 0:
+            raise ErroDominio(
+                409,
+                "projeto_com_atividades",
+                "Conflito de negócio",
+                "Rascunho com atividades vinculadas não pode ser excluído.",
+            )
+        conn.execute("DELETE FROM projetos WHERE id = ?", (id,))
     return Response(status_code=204)

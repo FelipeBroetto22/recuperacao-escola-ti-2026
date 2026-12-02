@@ -1,4 +1,5 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -33,6 +34,15 @@ def carregar_variante() -> dict:
 
 def agora_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def expira_idempotencia_iso(horas: int = 24) -> str:
+    return (datetime.now(timezone.utc) + timedelta(hours=horas)).isoformat(timespec="seconds")
+
+
+def hash_payload_canonico(payload: dict) -> str:
+    serializado = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(serializado.encode("utf-8")).hexdigest()
 
 
 def normalizar_email(valor: str) -> str:
