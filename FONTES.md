@@ -43,7 +43,7 @@
 | 25 | https://martinfowler.com/bliki/TestDrivenDevelopment.html | Papel das fases Red, Green e Refactor no TDD | `docs/pesquisa.md` (P06) |
 | 26 | https://docs.pytest.org/en/stable/how-to/assert.html | Uso de `assert` e `pytest.raises` para validar erros esperados | `debug/test_debug.py` e `docs/pesquisa.md` (P06) |
 | 27 | https://www.rfc-editor.org/rfc/rfc7807 | Versão anterior do Problem Details comparada com a RFC 9457 | `docs/pesquisa.md` (P03) |
-| 28 | https://docs.python.org/3.12/library/http.server.html | Servidor HTTP local em `127.0.0.1` para simular ViaCEP e Webhook sem internet | `tests/app/test_parceiros.py`, `tests/app/test_webhook.py` e `docs/pesquisa.md` (P07) |
+| 28 | https://docs.python.org/3.12/library/http.server.html | Servidor HTTP local em `127.0.0.1` para simular ViaCEP e Webhook sem internet | `tests/app/test_parceiros.py`, `tests/app/test_webhook.py`, `src/mocks_locais.py` e `docs/pesquisa.md` (P07) |
 | 29 | https://www.python-httpx.org/advanced/timeouts/ | Configuração explícita de timeout de conexão e leitura no cliente HTTPX | `src/integracoes.py` |
 | 30 | https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header | Especificação do cabeçalho `Idempotency-Key`, escopo por rota e conflito de payload | `docs/adr/ADR-03-idempotencia.md`, `src/regras.py` e `docs/pesquisa.md` (P09) |
 | 31 | https://docs.pydantic.dev/latest/concepts/validators/ | Uso de `@field_validator` e `@model_validator` para regras condicionais de campos | `src/app.py` (`AtividadeStatusPatch`) |
@@ -51,6 +51,8 @@
 | 33 | https://docs.github.com/pt/webhooks/using-webhooks/validating-webhook-deliveries | Validação de entregas de webhook sobre o corpo bruto e proteção contra replay | `src/integracoes.py`, `tests/app/test_webhook.py` e `docs/pesquisa.md` (P10) |
 | 34 | https://docs.python.org/3.12/library/logging.html | Níveis de log e registro estruturado com `correlation_id` em Python | `src/app.py`, `src/integracoes.py` e `docs/pesquisa.md` (P14) |
 | 35 | https://owasp.org/API-Security/editions/2023/en/0x11-t10/ | Boas práticas OWASP para não expor segredos, stack traces ou dados sensíveis | `src/app.py`, `src/integracoes.py` e `docs/pesquisa.md` (P14) |
+| 36 | https://docs.docker.com/build/building/best-practices/ | Cache de camadas, `.dockerignore` e execução sem usuário `root` em containers | `Containerfile`, `.dockerignore` e `docs/pesquisa.md` (P13) |
+| 37 | https://docs.docker.com/engine/storage/volumes/ | Persistência de dados e permissões de diretório em volumes montados (`/data`) | `Containerfile`, `README.md` e `docs/pesquisa.md` (P13) |
 
 *(Ex.: `https://docs.oracle.com/...` → sintaxe de `Optional` → `plan.md` na
 seção de decisões. Esse link é ILUSTRATIVO — fora de linha numerada não
@@ -76,6 +78,7 @@ conta. Se nenhum site foi consultado, escreva: **"Nenhum site consultado."**)*
 | 2 | https://share.gemini.google/l6y5tVqVnOhI | Consulta sobre `BEGIN IMMEDIATE` vs `SELECT` concorrente no SQLite, hash canônico JSON (`sort_keys=True`) e escopo por rota na `Idempotency-Key` (`src/banco.py`, `src/regras.py` e `src/app.py`) |
 | 3 | https://share.gemini.google/ni5CrRmFN4kS | Continuação da consulta sobre normalização de datas ISO-8601 em UTC com largura fixa para `ORDER BY` no SQLite e uso de `@model_validator(mode='after')` no Pydantic v2 (`src/regras.py` e `src/app.py`) |
 | 4 | https://share.gemini.google/xIi8ymR2jAlH | Continuação da consulta sobre assinatura `HMAC-SHA256` em bytes brutos com `hmac.compare_digest` e worker de Outbox com backoff exponencial, jitter e teto em `Retry-After` fora de transação aberta (`src/integracoes.py` e `docs/pesquisa.md` P08, P10) |
+| 5 | https://share.gemini.google/zpPcpf36SUKu | Continuação da consulta sobre cache de `requirements.txt`, permissões de usuário não-root na pasta `/data` para arquivos `-wal`/`-shm` do SQLite e `HEALTHCHECK` nativo com `urllib.request` (`Containerfile` e `docs/pesquisa.md` P13) |
 
 *(Se nenhuma IA foi utilizada, escreva: **"Nenhuma IA utilizada."**)*
 

@@ -105,8 +105,17 @@ Como organizar branches e PRs trabalhando sozinho em uma semana e sem mexer na p
 - Contexto na prova: dividir a entrega em pelo menos 8 issues e 6 PRs mantendo a `main` íntegra e sem criar workflows novos.
 - Fontes (2026-11-25): https://www.atlassian.com/git/tutorials/comparing-workflows/feature-branch-workflow e https://docs.github.com/en/get-started/using-github/github-flow
 - Aprendizado: o guia da Atlassian mostra que fluxos maiores (como ter branch `develop` separada da `main`) servem para ciclos longos de release, enquanto o GitHub Flow usa branches curtas indo direto para a `main` via PR.
-- Decisão: abrir uma branch curta por issue, revisar o próprio diff no PR com `Closes #N` como aplicado nos PRs `#3`, `#5`, `#7`, `#9`, `#11` e `#13`, descartando usar uma branch `develop` intermediária.
+- Decisão: abrir uma branch curta por issue, revisar o próprio diff no PR com `Closes #N` como aplicado nos PRs `#3` até `#17`, descartando usar uma branch `develop` intermediária.
 - Limitação: como não podemos criar workflows novos em `.github/`, preciso rodar o `pytest` no meu PC antes de abrir cada PR e usar o `/auto-correcao` que já existe na issue `#1`.
+
+## P13 — Containers reproduzíveis e segurança
+
+Como montar uma imagem enxuta em Python que aproveite cache, rode sem `root` e preserve o banco SQLite num volume externo.
+- Contexto na prova: empacotar a API na porta `8080` com `HEALTHCHECK` em `/saude` e dados preservados em `/data` ao recriar o container.
+- Fontes (2026-12-02): https://docs.docker.com/build/building/best-practices/ e https://docs.docker.com/engine/storage/volumes/
+- Aprendizado: o guia de build mostra que copiar `requirements.txt` antes do código-fonte isola a instalação das bibliotecas em cache e que `.dockerignore` evita vazar `.env`, `.git` e bancos locais para o contexto; já a documentação de volumes explica que volumes nomeados herdam a permissão do diretório `/data` existente na imagem — essencial para o usuário não-root criar também os arquivos `-wal` e `-shm` do SQLite.
+- Decisão: construir [Containerfile](../Containerfile) sobre `python:3.12-slim` com dependências fixadas em [requirements.txt](../requirements.txt), [`.dockerignore`](../.dockerignore), criação de `appuser` com `chown` em `/data` antes de `USER appuser` e `HEALTHCHECK` usando `urllib.request` nativo do Python em `127.0.0.1:8080/saude`, descartando rodar como `root` ou instalar `curl` extra na imagem de execução.
+- Limitação: em montagens do tipo *bind mount* direto de pasta do host Linux (`-v ./pasta:/data`), o diretório do host precisa permitir escrita ao UID do container.
 
 ## P14 — Logs, correlação e privacidade
 
