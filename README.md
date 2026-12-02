@@ -1,185 +1,146 @@
-# Recuperação Individual · Track 05 — Conecta Comunidade
+# Conecta Comunidade — API de Extensão Comunitária
 
-> No momento da aplicação, esta pasta virou o **seu repositório**. O enunciado,
-> o contrato e a rubrica estão na raiz; o sistema de entrega e as regras comuns
-> continuam no esqueleto do template.
+API REST desenvolvida para gerenciar o cadastro de organizações parceiras (com resolução de endereço via CEP), projetos de extensão universitária, atividades de voluntariado, relatórios consolidados de horas e publicação assíncrona de eventos assinados em webhook.
 
-Esta é uma avaliação **individual, online, com consulta permitida e janela de
-sete dias**. Você vai pesquisar, especificar, implementar, testar, depurar,
-integrar serviços e organizar o trabalho no GitHub. Não basta entregar uma API
-funcionando: a correção acompanha também as decisões, os testes, as fontes e o
-processo que levou até ela.
+## 1. Parâmetros da Variante (`variante/params.json`)
 
-Leia o [`ENUNCIADO.md`](ENUNCIADO.md) **inteiro antes de criar o primeiro
-branch**. O documento é longo de propósito: ele contém requisitos, missões de
-pesquisa, casos de debugging, critérios de aceite e o checklist de entrega.
+- **`PORTA_API`**: `8109` (porta externa usada na correção; dentro do container a aplicação escuta na porta `8080`)
+- **`LIMITE_PAGINACAO`**: `10` (tamanho padrão das listagens quando `tamanho` não é informado)
+- **`HORAS_LIMITE_ATIVIDADE`**: `8` (`800` centésimos de hora por atividade na API)
+- **`TENTATIVAS_WEBHOOK`**: `3` (1 tentativa inicial + até 2 retentativas em falhas transitórias)
 
-## Composição da avaliação
+## 2. Arquitetura e Navegação nos Artefatos
 
-| Etapa | Valor | Peso na nota final |
-| --- | ---: | ---: |
-| Prova prática online — esta track | 0–100 | 50% |
-| Entrevista presencial individual | 0–100 | 50% |
-| **Nota final** | **0–100** | **100%** |
-
-A entrevista terá até 60 minutos e usará o seu repositório como evidência. Você
-precisará explicar, executar e modificar pequenas partes da própria solução.
-Entregar algo que você não compreende compromete as duas etapas.
-
-## Rubrica da prova prática
-
-| Critério | O que será avaliado | Pontos |
-| --- | --- | ---: |
-| A — SDD e arquitetura | Especificação rastreável, contrato OpenAPI, ADRs, modelo de dados e planejamento | 15 |
-| B — CRUD e regras de negócio | Recursos, relacionamentos, validações, transições, consultas e persistência | 20 |
-| C — TDD e qualidade dos testes | Ciclos red–green–refactor, unidade, integração, bordas e regressão | 15 |
-| D — Debugging | Diagnóstico e correção dos quatro casos, com testes que reproduzem os defeitos | 10 |
-| E — Integrações e resiliência | ViaCEP, webhook, timeout, retentativa, idempotência, assinatura e concorrência | 15 |
-| F — GitHub e SDLC | Issues, branches, PRs, revisões, commits, rastreabilidade e uso dos workflows existentes | 10 |
-| G — Pesquisa aplicada | Qualidade, diversidade e rastreabilidade das fontes e das decisões investigadas | 5 |
-| Containerfile | Build e execução reproduzíveis, sem ajustes manuais do corretor | 5 |
-| README | Execução local/container, configuração, testes, arquitetura e guia de navegação | 5 |
-| **Total** |  | **100** |
-
-> A nota exibida pelo CI é **parcial**. O sistema verifica automaticamente a
-> integridade da entrega, o Containerfile e o README. Os demais critérios são
-> avaliados pelo professor a partir do repositório, dos testes e das evidências.
-> A entrevista possui rubrica própria e não está incluída nesses 100 pontos.
-
-## Janela de sete dias
-
-- A janela é de **10.080 minutos (7 × 24 horas)**, iniciada no commit do bot
-  `chore: aplicar prova …`.
-- O comentário de aplicação na issue “🎯 Prova” informa o início e a variante.
-- O último push dentro da janela conta. Commits posteriores entram em revisão.
-- Planeje trabalho para **pelo menos três dias diferentes**. Isso também é um
-  critério de processo: uma entrega comprimida em um único bloco não demonstra
-  os ciclos de especificação, teste, revisão e refactor pedidos pela prova.
-- Feche a issue somente depois de todo o trabalho estar na branch padrão e de
-  executar `/auto-correcao` ao menos uma vez no estado final.
-
-## Ferramentas do repositório
-
-| Caminho/recurso | Uso |
-| --- | --- |
-| `ENUNCIADO.md` | Fonte completa dos requisitos e das tarefas |
-| `contrato.json` | Versão máquina-legível do contrato funcional |
-| `rubrica.json` | Pontuação e janela da prova prática |
-| `variante/params.json` | Parâmetros individuais gerados na aplicação; somente leitura |
-| `FONTES.md` | Declaração obrigatória de sites e IA consultados |
-| `docs/REGRAS.md` | Regras comuns, integridade e causas de zeramento |
-| issue “🎯 Prova” | Seleção, aplicação, auto-correção e encerramento |
-| Actions existentes | Evidências de preparação, integridade, estrutura e README |
-
-## Parâmetros da sua variante
-
-Leia os valores reais em `variante/params.json`. Não execute o gerador, não
-crie esse arquivo manualmente e não copie a variante de outro repositório.
-
-| Parâmetro | Significado |
-| --- | --- |
-| `PORTA_API` | Porta do host usada pelo corretor; a aplicação escuta na 8080 dentro do container |
-| `LIMITE_PAGINACAO` | Tamanho padrão de página quando `tamanho` não é informado |
-| `HORAS_LIMITE_ATIVIDADE` | Limite de horas previstas/realizadas por atividade |
-| `TENTATIVAS_WEBHOOK` | Número máximo de tentativas de entrega do webhook, incluindo a primeira |
-
-## Estrutura esperada da solução
-
-Os nomes de módulos internos são livres. A organização abaixo deixa claro onde
-o corretor procurará cada evidência:
+A aplicação usa **Python 3.12**, **FastAPI**, **`sqlite3` nativo** (com `WAL`, `FOREIGN KEY` e transações `BEGIN IMMEDIATE`), **`httpx`** e **`pytest`**.
 
 ```text
 .
-├── README.md
-├── Containerfile
-├── .dockerignore
-├── src/                       # aplicação
-├── tests/app/                 # testes da aplicação; não use tests/public/
-├── debug/                     # correções e testes dos quatro casos
-├── docs/
-│   ├── constitution.md
-│   ├── spec.md
-│   ├── plan.md
-│   ├── tasks.md
-│   ├── tests.md
-│   ├── pesquisa.md
-│   ├── openapi.yaml
-│   └── adr/
-└── evidencias/
-    ├── tdd/                   # registros enxutos dos ciclos red–green–refactor
-    └── revisao/               # checklist de revisão e validação final
+├── Containerfile                 # Imagem não-root na porta 8080 com volume /data e HEALTHCHECK
+├── .dockerignore                 # Exclusão de ambiente virtual, git, testes e bancos locais
+├── .env.example                  # Variáveis de configuração com valores fictícios seguros
+├── requirements.txt              # Dependências fixadas para build reproduzível
+├── src/
+│   ├── banco.py                  # Inicialização do schema SQLite e controle de transações
+│   ├── regras.py                 # Idempotência atômica, datas UTC, paginação e cálculo Decimal
+│   ├── integracoes.py            # Cliente ViaCEP e worker da Outbox com HMAC-SHA256
+│   ├── app.py                    # 22 rotas HTTP, validações e erros RFC 9457
+│   └── mocks_locais.py           # Servidores simulados locais e roteiro executável de aceite
+├── tests/app/                    # Suíte automatizada de integração e concorrência sem internet
+├── debug/                        # Correções D01-D04, testes de regressão e diagnostico.md
+├── docs/                         # Constituição, spec, plano, OpenAPI 3.1, pesquisa e 5 ADRs
+└── evidencias/                   # Ciclos de TDD (ciclo-01..03) e checklist-final.md
 ```
 
-Você pode criar arquivos em `docs/`, mas **não altere** `docs/REGRAS.md` nem
-`docs/TRACKS.md`. Não crie testes em `tests/public/`.
+Documentos principais de engenharia:
+- Especificação e regras: [`docs/constitution.md`](docs/constitution.md), [`docs/spec.md`](docs/spec.md), [`docs/plan.md`](docs/plan.md), [`docs/tasks.md`](docs/tasks.md) e [`docs/tests.md`](docs/tests.md)
+- Contrato OpenAPI 3.1: [`docs/openapi.yaml`](docs/openapi.yaml)
+- Decisões arquiteturais (ADRs): [`ADR-01`](docs/adr/ADR-01-persistencia-transacoes.md), [`ADR-02`](docs/adr/ADR-02-estrategia-testes.md), [`ADR-03`](docs/adr/ADR-03-idempotencia.md), [`ADR-04`](docs/adr/ADR-04-retentativas-webhook.md) e [`ADR-05`](docs/adr/ADR-05-formato-tratamento-erros.md)
+- Pesquisa aplicada e fontes: [`docs/pesquisa.md`](docs/pesquisa.md) e [`FONTES.md`](FONTES.md)
+- Debugging e ciclos de TDD: [`debug/diagnostico.md`](debug/diagnostico.md), [`ciclo-01.md`](evidencias/tdd/ciclo-01.md), [`ciclo-02.md`](evidencias/tdd/ciclo-02.md), [`ciclo-03.md`](evidencias/tdd/ciclo-03.md) e [`checklist-final.md`](evidencias/revisao/checklist-final.md)
 
-## Consulta, pesquisa e IA
+## 3. Variáveis de Configuração
 
-- Consulta a sites, livros, documentação e IA **como conversa** é permitida.
-- Toda fonte usada precisa estar em `FONTES.md`, no formato de linha numerada
-  da tabela, com URL, conteúdo consultado e local de aplicação.
-- Conversas de IA precisam ser compartilhadas por link público/acessível e
-  registradas em `FONTES.md`.
-- IA **como agente** — editando arquivos, executando comandos, criando commits,
-  rodando testes ou operando o GitHub no seu lugar — é proibida e zera a prova.
-- A pesquisa avaliada não é uma lista de links. Em `docs/pesquisa.md`, cada
-  investigação precisa ligar pergunta → fonte → aprendizado → decisão →
-  evidência no código/teste/documento.
-- Você deve conseguir explicar qualquer trecho entregue, inclusive o que surgiu
-  de uma consulta.
+| Variável | Padrão | Finalidade |
+| --- | --- | --- |
+| `DATABASE_PATH` | `./conecta.db` (`/data/conecta.db` no container) | Caminho do arquivo SQLite |
+| `VIACEP_BASE_URL` | `https://viacep.com.br/ws` | Base URL do provedor de CEP (apontar para mock local nos testes/demos) |
+| `HTTP_TIMEOUT_MS` | `2000` | Timeout explícito de conexão e leitura na consulta de CEP (ms) |
+| `WEBHOOK_URL` | *(obrigatório para publicar)* | Endpoint HTTP receptor dos eventos `projeto.publicado` |
+| `WEBHOOK_SECRET` | *(obrigatório para publicar)* | Segredo usado para assinar o corpo bruto com `HMAC-SHA256` |
+| `WEBHOOK_TIMEOUT_MS` | `3000` | Timeout explícito de entrega do webhook (ms) |
+| `WEBHOOK_MAX_RETRY_AFTER_S` | `60` | Teto máximo em segundos aplicado ao cabeçalho `Retry-After` |
 
-## Regras de integridade
+## 4. Como Rodar Localmente (Sem Container)
 
-- Trabalho individual. Não compartilhe implementação, testes ou diagnósticos.
-- Não altere `scripts/`, `.github/`, `docs/REGRAS.md`, `docs/TRACKS.md`,
-  `contrato.json`, `rubrica.json`, `track.json` ou `ENUNCIADO.md`.
-- Não crie workflows próprios em `.github/`: além de não ser necessário, essa
-  alteração viola a integridade do template. Use os Actions já fornecidos.
-- Não altere nem apague commits para fabricar ciclos de TDD ou reescrever o
-  histórico depois da entrega.
-- Não versione tokens, senhas, chaves privadas, cookies ou dados pessoais reais.
-- Não use dados de pessoas reais nos testes, exemplos, prints ou integrações.
+Requisitos: Python `3.12+`.
 
-## Sequência recomendada
+1. Criar o ambiente virtual e instalar as dependências:
 
-1. Preencher identidade e selecionar `/track track-05-recuperacao-individual`.
-2. Ler enunciado e contrato; registrar dúvidas e interpretações no próprio plano.
-3. Criar o mapa de issues e o planejamento antes da implementação.
-4. Pesquisar e escrever a primeira versão da especificação e dos ADRs.
-5. Implementar por fatias verticais, usando PRs e ciclos de TDD.
-6. Resolver os quatro casos de debugging com testes de regressão.
-7. Testar as integrações exclusivamente com servidores simulados controlados.
-8. Revisar segurança, concorrência, persistência, container e documentação.
-9. Executar toda a validação no estado final e atualizar README/FONTES.
-10. Rodar `/auto-correcao`, conferir o resultado e fechar a issue “🎯 Prova”.
+```bash
+python -m venv .venv
+# Windows PowerShell: .\.venv\Scripts\Activate.ps1
+# Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+```
 
-## Antes de fechar a entrega
+2. (Opcional) Subir os servidores locais simulados de ViaCEP (`127.0.0.1:9001`) e Webhook (`127.0.0.1:9002`) em um terminal separado para testar tudo sem internet:
 
-- [ ] Todo o trabalho foi integrado à branch padrão por pull request.
-- [ ] O HEAD final tem testes verdes; commits vermelhos intermediários são
-      evidência de TDD, não o estado da entrega.
-- [ ] O container sobe em ambiente limpo usando apenas o README.
-- [ ] Os testes não dependem de internet nem de serviços externos reais.
-- [ ] `docs/openapi.yaml` corresponde ao comportamento implementado.
-- [ ] As quatro correções de debugging têm diagnóstico e regressão.
-- [ ] As missões de pesquisa têm aplicação localizável na entrega.
-- [ ] `FONTES.md` está completo e sem placeholder.
-- [ ] O README foi reescrito para a sua solução; não permaneceu igual à prova.
-- [ ] `/auto-correcao` foi executado ao menos uma vez depois do último push.
+```bash
+python -m src.mocks_locais
+```
 
----
+*(No mock local, o CEP `99999999` simula CEP inexistente `422` e o CEP `50000500` simula falha `500`/`503`; qualquer outro CEP de 8 dígitos retorna endereço válido).*
 
-## Este README passa a ser seu
+3. Inicializar/migrar o banco SQLite de forma reproduzível e subir a API local na porta `8109`:
 
-Depois de ler o enunciado, substitua este texto por um README da **sua
-solução**. O corretor precisa encontrar rapidamente: visão geral, arquitetura,
-requisitos de ambiente, variáveis de configuração, comandos de execução local e
-em container, comando dos testes, uso dos mocks, dados de exemplo, estrutura do
-projeto, limitações conhecidas e links para a especificação e a pesquisa.
+```bash
+export DATABASE_PATH=./conecta.db
+export VIACEP_BASE_URL=http://127.0.0.1:9001/ws
+export WEBHOOK_URL=http://127.0.0.1:9002/hook
+export WEBHOOK_SECRET=segredo-ficticio-exemplo-conecta-2026
 
-**Não edite nem crie arquivos dentro de:** `tests/public/`, `scripts/` e
-`.github/`. Também não altere os arquivos protegidos do enunciado e das regras.
+python -m src.banco
+uvicorn src.app:app --host 127.0.0.1 --port 8109
+```
 
-**Seu trabalho pode ficar em:** `src/`, `tests/app/`, `debug/`, `docs/` (exceto
-os dois documentos protegidos), `evidencias/`, `Containerfile`, `.dockerignore`,
-manifestos de dependências e demais arquivos necessários na raiz.
+*(No PowerShell do Windows, defina com `$env:VIACEP_BASE_URL="http://127.0.0.1:9001/ws"` etc.).*
+
+4. Processar eventos pendentes da tabela `outbox_eventos` (lote único ou modo contínuo):
+
+```bash
+python -m src.integracoes
+# ou contínuo: python -m src.integracoes --loop
+```
+
+## 5. Como Rodar com Docker / Container
+
+A imagem instala dependências com cache separado, roda sob usuário não-root (`appuser`), expõe a porta interna `8080`, verifica `/saude` via `HEALTHCHECK` e persiste o SQLite no volume `/data`:
+
+```bash
+docker build -f Containerfile -t conecta-comunidade .
+docker run --rm -p 8109:8080 \
+  -v conecta-data:/data \
+  --env-file .env.example \
+  conecta-comunidade
+```
+
+Para executar o worker da outbox apontando para o mesmo volume `/data`:
+
+```bash
+docker run --rm -v conecta-data:/data --env-file .env.example \
+  conecta-comunidade python -m src.integracoes
+```
+
+## 6. Testes Automatizados e Roteiro de Aceite (100% Offline)
+
+Rodar toda a suíte automatizada (`debug/` + `tests/app/`, sem depender de internet):
+
+```bash
+pytest -v
+```
+
+Executar o roteiro automatizado dos **12 cenários de aceite** da Seção 31 ponta a ponta:
+
+```bash
+python -m src.mocks_locais --roteiro
+```
+
+## 7. Exemplo Rápido de Uso (Dados Fictícios)
+
+```bash
+curl -X POST http://localhost:8109/parceiros \
+  -H "Content-Type: application/json" \
+  -d '{"nome":"Associacao Horizonte","email":"contato@horizonte.test","cep":"01001000","complemento":"Sala 2"}'
+
+curl -X POST http://localhost:8109/projetos \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: chave-exemplo-projeto-01" \
+  -d '{"titulo":"Oficina de Leitura","descricao":"Encontros semanais na biblioteca comunitaria.","parceiro_id":1,"horas_previstas_centesimos":400}'
+```
+
+## 8. Limitações Conhecidas da Primeira Versão
+
+1. **Ausência de autenticação e autorização:** conforme orientado no enunciado (Seção 30), não foi adicionada autenticação fictícia; em produção seria necessário proteger rotas de escrita por OAuth2/JWT e escopo por organização.
+2. **Escrita concentrada em arquivo SQLite único:** atende com segurança transacional uma instância acoplada ao volume `/data`, mas escalonamento horizontal com múltiplos containers exigiria migração para PostgreSQL.
+3. **Segredo único de webhook:** `WEBHOOK_SECRET` aceita uma chave ativa por vez; rotação sem janela de indisponibilidade pediria validação simultânea de chave atual e anterior.
+4. **CI de testes da aplicação:** como `.github/` é caminho protegido do template, a suíte `pytest` é executada localmente antes de cada PR e complementada pelos checks oficiais do `/auto-correcao`.
