@@ -20,7 +20,7 @@ análise de risco (`src/assistente/`) e servidor MCP (`src/mcp/`). Decisões reg
 - `docs/openapi.yaml` é o contrato; rota nova entra nele.
 - Horas são inteiros em centésimos (`100` = 1h), em múltiplos de 25. Nunca `float`; percentuais com `Decimal`.
 - Datas em ISO-8601 com fuso.
-- Erros em `application/problem+json`, com `code` e `correlation_id`; toda resposta leva `X-Correlation-ID`.
+- Erros da aplicação em `application/problem+json`, com `code` e `correlation_id`; toda resposta leva `X-Correlation-ID`.
 - Criações que exigem `Idempotency-Key` continuam exigindo.
 - SQL sempre com parâmetros (`?`).
 

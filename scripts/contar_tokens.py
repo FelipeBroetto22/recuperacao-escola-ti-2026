@@ -23,6 +23,7 @@ REFERENCIADOS = [
     "src/regras.py",
     "tests/app/test_atividades.py",
     "docs/openapi.yaml",
+    "variante/te.json",
 ]
 
 REGRAS_E_SKILL = ["AGENTS.md", ".agents/skills/endpoint-de-leitura/SKILL.md"]
