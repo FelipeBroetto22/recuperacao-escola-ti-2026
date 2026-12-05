@@ -14,7 +14,7 @@ Estados da fase: `pendente` · `em andamento` · `auditada-ressalvas` · `fechad
 | 0 | Branch + `variante/te.json` | — | fechada | 05/12 | push feito; workflows sem commits |
 | 1 | A — Build reproduzível | 6 | fechada | 05/12 | A1–A5 OK |
 | 2 | B — Docker Compose | 11 | auditada-ressalvas | — | 11 OK; B4 NV e B7 PARCIAL (dependem do assistente, Fase 4) |
-| 3 | C — Servidor MCP | 16 | pendente | — | — |
+| 3 | C — Servidor MCP | 16 | fechada | 05/12 | C1–C16 OK (C12 corrigido após a auditoria) |
 | 4 | D — Assistente | 14 | pendente | — | — |
 | 5 | E — Injeção indireta | 8 | pendente | — | — |
 | 6 | F — Contexto, custo, governança | 8 | pendente | — | — |
@@ -22,7 +22,7 @@ Estados da fase: `pendente` · `em andamento` · `auditada-ressalvas` · `fechad
 | 8 | H — Fluxo no Dify | 6 | fechada | 05/12 | H1–H11 OK |
 | 9 | Fechamento e entrega | — | pendente | — | — |
 
-Pontos auditados como `OK`: **12 / 80**
+Pontos auditados como `OK`: **28 / 80**
 
 ## Bloqueadores abertos
 
@@ -51,12 +51,20 @@ Cada linha aqui registra uma escolha de implementação que divergiu do `PLANO-T
 | # | Fase | Plano dizia | Ficou | Motivo |
 | --- | --- | --- | --- | --- |
 | 1 | 1 | Causa do item A = deriva de transitivos quebrando a suíte (seção 0.1) | Causa reproduzida = imagem sem a suíte (`no tests ran`, exit 5) **mais** deriva latente de 17 transitivos com avisos de remoção | Em 05/12 a suíte passa com os transitivos atuais; a ADR-06 registra o que foi de fato observado. Correção é a mesma do plano |
+| 2 | 3 | SDK `mcp` direto sobre stdio | SDK mais uma camada que entrega uma requisição por vez | O SDK descarta chamadas em andamento no fim da entrada (ADR-07) |
 
 ---
 
 ## Log de auditorias
 
 Em ordem cronológica inversa. Cada entrada é colada do relatório do `auditor-te`.
+
+### 05/12/2026 — Fase 3 (C) + bloco R
+
+APROVADA COM RESSALVAS: C com 15 OK · 1 PARCIAL (C12).
+- C12: `inicio` nos limites do calendário gerava `OverflowError` em vez de `isError: true`. **Corrigido** depois da auditoria, com dois casos novos no teste (conferido pela sessão principal, sem nova auditoria).
+- Menores, não corrigidos: linha impossível de interpretar é descartada sem resposta de erro; entrada com BOM UTF-8 não é respondida.
+- R8 NAO (`FONTES.md`), R9 PARCIAL (README sem o MCP), R10 e R11 NV.
 
 ### 05/12/2026 — Fase 8 (H) + bloco R
 
@@ -72,8 +80,6 @@ APROVADA COM RESSALVAS: 22 OK · 2 PARCIAL · 2 NAO · 3 NV (29).
 - B4 NV, B7 PARCIAL, R6 NV: reconferir na Fase 4 (assistente).
 - R8 NAO (`FONTES.md`), R9 PARCIAL (README), R10 NAO (fases pendentes), R11 NV (`conferir.py` ausente).
 - Risco: nenhum serviço roda `python -m src.integracoes --loop`; o webhook só é entregue manualmente (decidir).
-
-_(vazio — nenhuma fase fechada)_
 
 ## Diário
 

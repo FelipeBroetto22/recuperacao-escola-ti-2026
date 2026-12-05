@@ -66,7 +66,7 @@ Adotei a alternativa 4:
 
 - `requirements.in`: as 5 dependências diretas, num arquivo legível.
 - `requirements.txt`: **gerado** por `pip-tools==7.7.0` (`pip-compile --generate-hashes --strip-extras --allow-unsafe`)
-  **dentro de** `python:3.12-slim@sha256:5b5fe805…`. São os 22 pacotes com versão exata e 182 hashes `sha256`.
+  **dentro de** `python:3.12-slim@sha256:5b5fe805…`. Na entrega do item A eram 22 pacotes com versão exata e 182 hashes `sha256`; com o SDK `mcp` (item C) passaram a 38 pacotes e 498 hashes, sem mudar nenhuma versão anterior.
   Gerar no Linux importa porque os wheels e os marcadores de plataforma são os do container, não os do Windows.
 - `Dockerfile`: `FROM python:3.12-slim@sha256:5b5fe805…`, o que fixa Python, pip e sistema;
   `pip install --require-hashes --no-deps -r requirements.txt` seguido de `pip check`.

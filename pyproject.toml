@@ -1,3 +1,3 @@
 [tool.pytest.ini_options]
 pythonpath = ["."]
-testpaths = ["debug", "tests/app"]
+testpaths = ["debug", "tests/app", "tests/mcp"]
