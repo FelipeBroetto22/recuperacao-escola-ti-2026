@@ -11,7 +11,7 @@ Estados da fase: `pendente` · `em andamento` · `auditada-ressalvas` · `fechad
 
 | Fase | Item | Pts | Estado | Fechada em | Veredito |
 | --- | --- | --- | --- | --- | --- |
-| 0 | Branch + `variante/te.json` | — | em andamento (falta push) | — | — |
+| 0 | Branch + `variante/te.json` | — | fechada | 05/12 | push feito; workflows sem commits |
 | 1 | A — Build reproduzível | 6 | em andamento (lock, Dockerfile e ADR-06 prontos; A5 depende do `compose.yaml` da Fase 2) | — | — |
 | 2 | B — Docker Compose | 11 | pendente | — | — |
 | 3 | C — Servidor MCP | 16 | pendente | — | — |
@@ -29,7 +29,7 @@ Pontos auditados como `OK`: **0 / 80**
 | # | Bloqueador | Dono | Trava |
 | --- | --- | --- | --- |
 | 1 | ~~Docker Desktop não instalado~~ **resolvido 05/12**: Docker 29.10.1 / Compose v5.8.1 | — | — |
-| 2 | Push: `gh` instalado, falta `gh auth login` como FelipeBroetto22 | Felipe | push da branch e da tag `referencia-2026-12-05`; a entrega (Fase 9) |
+| 2 | ~~Push sem credencial~~ **resolvido 05/12**: `gh` logado como FelipeBroetto22 | — | — |
 | 3 | `conferir.py` ausente no disco | Felipe | R11, validação final de formato |
 | 3b | ~~Python não instalado~~ **resolvido 05/12**: Python 3.12.10 | — | — |
 | 4 | Conta no Dify Cloud | Felipe | Fase 8 (item H, 6 pts) |
@@ -40,7 +40,7 @@ Pontos auditados como `OK`: **0 / 80**
 | # | Decisão | Estado |
 | --- | --- | --- |
 | 1 | `main` e `trabalho-te` podem divergir no `requirements.txt`? | **resolvida**: sim, o enunciado libera alterar os arquivos e a `main` fica intocada |
-| 2 | Como resolver a credencial de push | aguardando Felipe |
+| 2 | Como resolver a credencial de push | **resolvida**: `gh auth login` |
 | 3 | SDK `mcp` vs. JSON-RPC artesanal | **resolvida**: SDK oficial `mcp 2.3.0` |
 
 ## Desvios aceitos do plano
@@ -70,3 +70,4 @@ _(vazio — nenhuma fase fechada)_
 - **05/12/2026** — Docker, Python e gh instalados. Tag local `referencia-2026-12-05` → `1746ad4` (estado intacto do repo; aguardando login para push).
   Fase 1: diagnóstico do item A, `requirements.in` + lock com hashes (22 pacotes), `Dockerfile` multi-stage, `.dockerignore`, ADR-06.
   `docker run --rm --network none te:testes` → 55 passed; `pip freeze` idêntico ao lock.
+- **05/12/2026** — Push da tag `referencia-2026-12-05` e da branch `trabalho-te` (`ebdfaef`). Workflows `setup` e `aplicar-prova` rodaram com sucesso e não commitaram nada; `main` segue em `1746ad4`.
