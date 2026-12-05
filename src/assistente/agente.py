@@ -4,6 +4,7 @@ import json
 import logging
 from pathlib import Path
 
+from src.assistente import guardas
 from src.assistente.esquema import validar_saida
 from src.mcp import cliente_api, ferramentas
 
@@ -44,10 +45,9 @@ def montar_user_prompt(projeto: dict) -> str:
 
 
 def executar_ferramenta(nome: str, argumentos: dict, projeto_id: int) -> tuple[bool, dict]:
-    if nome != FERRAMENTA_RELATORIO:
-        return False, {"error": "ferramenta_indisponivel"}
-    if argumentos.get("projeto_id") != projeto_id:
-        return False, {"error": "projeto_diferente_do_pedido"}
+    motivo = guardas.motivo_da_recusa(nome, argumentos, projeto_id)
+    if motivo:
+        return False, {"error": "ferramenta_recusada", "motivo": motivo}
     return ferramentas.executar(nome, argumentos)
 
 

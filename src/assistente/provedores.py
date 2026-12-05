@@ -124,17 +124,17 @@ def responder_gemini(system: str, mensagens: list, ferramentas: list) -> dict:
         dados = resposta.json()
         conteudo = dados["candidates"][0]["content"]
         partes = conteudo["parts"]
+        chamadas = []
+        for parte in partes:
+            if "functionCall" in parte:
+                pedido = parte["functionCall"]
+                chamada = {"nome": str(pedido["name"]), "argumentos": pedido.get("args") or {}}
+                if pedido.get("id"):
+                    chamada["id"] = pedido["id"]
+                chamadas.append(chamada)
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as exc:
         raise ErroProvedor(f"falha ao falar com o Gemini: {type(exc).__name__}") from exc
 
-    chamadas = []
-    for parte in partes:
-        if "functionCall" in parte:
-            pedido = parte["functionCall"]
-            chamada = {"nome": pedido["name"], "argumentos": pedido.get("args") or {}}
-            if pedido.get("id"):
-                chamada["id"] = pedido["id"]
-            chamadas.append(chamada)
     texto = "".join(p.get("text", "") for p in partes if not p.get("thought")).strip()
     # modelos costumam embrulhar o JSON em ```; tira só a cerca, o schema valida o resto
     texto = re.sub(r"^```(?:json)?\s*|\s*```$", "", texto)
