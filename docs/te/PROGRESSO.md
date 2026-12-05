@@ -16,13 +16,13 @@ Estados da fase: `pendente` · `em andamento` · `auditada-ressalvas` · `fechad
 | 2 | B — Docker Compose | 11 | fechada | 05/12 | B1–B13 OK (B4 e B7 reconferidos na Fase 4) |
 | 3 | C — Servidor MCP | 16 | fechada | 05/12 | C1–C16 OK (C12 reauditado) |
 | 4 | D — Assistente | 14 | fechada | 05/12 | D1–D18 OK |
-| 5 | E — Injeção indireta | 8 | pendente | — | — |
+| 5 | E — Injeção indireta | 8 | fechada | 05/12 | E1–E8 OK (E7 reauditado) |
 | 6 | F — Contexto, custo, governança | 8 | pendente | — | — |
 | 7 | G — Voluntários com agentes | 11 | pendente | — | — |
 | 8 | H — Fluxo no Dify | 6 | fechada | 05/12 | H1–H11 OK |
 | 9 | Fechamento e entrega | — | pendente | — | — |
 
-Pontos auditados como `OK`: **53 / 80**
+Pontos auditados como `OK`: **61 / 80**
 
 ## Bloqueadores abertos
 
@@ -58,6 +58,12 @@ Cada linha aqui registra uma escolha de implementação que divergiu do `PLANO-T
 ## Log de auditorias
 
 Em ordem cronológica inversa. Cada entrada é colada do relatório do `auditor-te`.
+
+### 05/12/2026 — Fase 5 (E) + bloco R
+
+APROVADA COM RESSALVAS: 7 OK · 1 PARCIAL (E7), com mutações confirmando que o teste de ataque falha sem a proteção.
+- E7: `docs/seguranca.md` atribuía a descrição do projeto ao `consultar_parceiro`. Corrigido em `289f443` e reauditado: **E7 OK**, item E com 8 de 8.
+- R8, R9, R10 NAO (`FONTES.md`, README, `contar_tokens.py`); R11 NV.
 
 ### 05/12/2026 — Fase 4 (D), B4, B7 + bloco R
 
