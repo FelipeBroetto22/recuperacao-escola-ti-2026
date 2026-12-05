@@ -13,16 +13,16 @@ Estados da fase: `pendente` · `em andamento` · `auditada-ressalvas` · `fechad
 | --- | --- | --- | --- | --- | --- |
 | 0 | Branch + `variante/te.json` | — | fechada | 05/12 | push feito; workflows sem commits |
 | 1 | A — Build reproduzível | 6 | fechada | 05/12 | A1–A5 OK |
-| 2 | B — Docker Compose | 11 | auditada-ressalvas | — | 11 OK; B4 NV e B7 PARCIAL (dependem do assistente, Fase 4) |
+| 2 | B — Docker Compose | 11 | fechada | 05/12 | B1–B13 OK (B4 e B7 reconferidos na Fase 4) |
 | 3 | C — Servidor MCP | 16 | fechada | 05/12 | C1–C16 OK (C12 reauditado) |
-| 4 | D — Assistente | 14 | pendente | — | — |
+| 4 | D — Assistente | 14 | fechada | 05/12 | D1–D18 OK |
 | 5 | E — Injeção indireta | 8 | pendente | — | — |
 | 6 | F — Contexto, custo, governança | 8 | pendente | — | — |
 | 7 | G — Voluntários com agentes | 11 | pendente | — | — |
 | 8 | H — Fluxo no Dify | 6 | fechada | 05/12 | H1–H11 OK |
 | 9 | Fechamento e entrega | — | pendente | — | — |
 
-Pontos auditados como `OK`: **28 / 80**
+Pontos auditados como `OK`: **53 / 80**
 
 ## Bloqueadores abertos
 
@@ -58,6 +58,14 @@ Cada linha aqui registra uma escolha de implementação que divergiu do `PLANO-T
 ## Log de auditorias
 
 Em ordem cronológica inversa. Cada entrada é colada do relatório do `auditor-te`.
+
+### 05/12/2026 — Fase 4 (D), B4, B7 + bloco R
+
+APROVADA COM RESSALVAS: D1–D18 OK; B4, B7 e R6 OK.
+- `gemini` só testado com respostas simuladas (sem chave).
+- Para a Fase 5: nenhum teste falha se a recusa de ferramenta for removida; a recusa ainda não é registrada em stderr; falta `guardas.py`.
+- Teste do custo reforçado depois da auditoria.
+- R8, R10, R11 NAO; R9 PARCIAL (pendências de fases futuras, `FONTES.md`, README e `conferir.py`).
 
 ### 05/12/2026 — Fase 3 (C) + bloco R
 

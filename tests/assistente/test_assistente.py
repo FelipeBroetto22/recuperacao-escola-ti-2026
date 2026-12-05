@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 
@@ -56,7 +57,10 @@ def test_stdout_so_tem_o_json_e_stderr_tem_tokens_e_custo(ambiente):
     assert saida["projeto_id"] == projeto_id
     assert saida["risco"] in {"baixo", "medio", "alto"}
     assert primeira.stderr.count("tokens_entrada=") >= 2  # uma linha por chamada ao modelo
-    assert "tokens_saida=" in primeira.stderr and "custo_usd=" in primeira.stderr
+    assert "tokens_saida=" in primeira.stderr
+    linhas = re.findall(r"tokens_entrada=(\d+) tokens_saida=(\d+) custo_usd=([\d.]+)", primeira.stderr)
+    for entrada, gerados, custo in linhas:
+        assert float(custo) == pytest.approx((int(entrada) * 0.30 + int(gerados) * 2.40) / 1_000_000, abs=1e-8)
     assert rodar_processo(url, str(projeto_id)).stdout == primeira.stdout  # determinístico
 
 
