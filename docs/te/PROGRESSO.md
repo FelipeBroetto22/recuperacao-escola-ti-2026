@@ -17,12 +17,12 @@ Estados da fase: `pendente` · `em andamento` · `auditada-ressalvas` · `fechad
 | 3 | C — Servidor MCP | 16 | fechada | 05/12 | C1–C16 OK (C12 reauditado) |
 | 4 | D — Assistente | 14 | fechada | 05/12 | D1–D18 OK |
 | 5 | E — Injeção indireta | 8 | fechada | 05/12 | E1–E8 OK (E7 reauditado) |
-| 6 | F — Contexto, custo, governança | 8 | pendente | — | — |
+| 6 | F — Contexto, custo, governança | 8 | fechada | 05/12 | F1–F12 OK (F2 e F12 reauditados) |
 | 7 | G — Voluntários com agentes | 11 | pendente | — | — |
 | 8 | H — Fluxo no Dify | 6 | fechada | 05/12 | H1–H11 OK |
 | 9 | Fechamento e entrega | — | pendente | — | — |
 
-Pontos auditados como `OK`: **61 / 80**
+Pontos auditados como `OK`: **69 / 80**
 
 ## Bloqueadores abertos
 
@@ -58,6 +58,13 @@ Cada linha aqui registra uma escolha de implementação que divergiu do `PLANO-T
 ## Log de auditorias
 
 Em ordem cronológica inversa. Cada entrada é colada do relatório do `auditor-te`.
+
+### 05/12/2026 — Fase 6 (F) + bloco R
+
+APROVADA COM RESSALVAS: 10 OK · 2 PARCIAL (F2, F12).
+- Corrigidos e reauditados em `7eb263e`: **F2 e F12 OK**, item F com 12 de 12.
+- A medição de `docs/custo.md` envelhece quando arquivos mudam: **refazer no fechamento**.
+- R8, R9 pendentes; R10 NV (clone novo).
 
 ### 05/12/2026 — Fase 5 (E) + bloco R
 
