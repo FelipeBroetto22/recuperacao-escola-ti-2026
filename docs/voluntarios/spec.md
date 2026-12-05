@@ -99,6 +99,11 @@ A chave serve apenas para agrupar e ordenar; ela nunca aparece na resposta.
 - **C18** — As respostas `200` e `404` da rota trazem o header `X-Correlation-ID`; no `404`, o valor é igual ao
   campo `correlation_id`.
 
+### Parâmetro inválido
+
+- **C19** — `id` que não é um inteiro maior ou igual a 1 (`0`, `-1`, `abc`) responde `400` com `code`
+  `parametro_invalido`, como as demais rotas de projeto.
+
 ## Dúvidas e decisões
 
 "Decidido" é decisão de quem pediu; "Proposta" foi acrescentada nesta especificação e pode ser revista.
@@ -121,3 +126,5 @@ A chave serve apenas para agrupar e ordenar; ela nunca aparece na resposta.
 | D14 | Empate no ponto de corte aumenta a lista? | Não: o limite é rígido; a ordem alfabética decide quem fica | O pedido diz "no máximo" | Proposta | C13 |
 | D15 | O status do projeto muda a resposta? | Não: `rascunho`, `ativo` e `encerrado` respondem do mesmo modo | O pedido não restringe, e o relatório do projeto é leitura | Proposta | C1, C3 |
 | D16 | A resposta informa quantos voluntários ficaram de fora, ou tem paginação? | Não: só `projeto_id` e `voluntarios` | É o formato pedido | Proposta | C1, C13 |
+| D17 | O que responder para `id` inválido? | `400` `parametro_invalido` | Mesmo comportamento das outras rotas; levantada pelo agente `tester` | Proposta | C19 |
+| D18 | A grafia exibida em forma Unicode decomposta é convertida? | Não: os caracteres saem como foram cadastrados | Só a chave é normalizada | Proposta | C9 |
