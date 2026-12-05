@@ -1,0 +1,7 @@
+{
+  "porta_api_host": 8137,
+  "limite_voluntarios": 4,
+  "preco_entrada_usd_milhao": 0.30,
+  "preco_saida_usd_milhao": 2.40,
+  "execucoes_por_mes": 1800
+}
