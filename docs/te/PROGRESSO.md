@@ -14,7 +14,7 @@ Estados da fase: `pendente` · `em andamento` · `auditada-ressalvas` · `fechad
 | 0 | Branch + `variante/te.json` | — | fechada | 05/12 | push feito; workflows sem commits |
 | 1 | A — Build reproduzível | 6 | fechada | 05/12 | A1–A5 OK |
 | 2 | B — Docker Compose | 11 | auditada-ressalvas | — | 11 OK; B4 NV e B7 PARCIAL (dependem do assistente, Fase 4) |
-| 3 | C — Servidor MCP | 16 | fechada | 05/12 | C1–C16 OK (C12 corrigido após a auditoria) |
+| 3 | C — Servidor MCP | 16 | fechada | 05/12 | C1–C16 OK (C12 reauditado) |
 | 4 | D — Assistente | 14 | pendente | — | — |
 | 5 | E — Injeção indireta | 8 | pendente | — | — |
 | 6 | F — Contexto, custo, governança | 8 | pendente | — | — |
@@ -62,7 +62,7 @@ Em ordem cronológica inversa. Cada entrada é colada do relatório do `auditor-
 ### 05/12/2026 — Fase 3 (C) + bloco R
 
 APROVADA COM RESSALVAS: C com 15 OK · 1 PARCIAL (C12).
-- C12: `inicio` nos limites do calendário gerava `OverflowError` em vez de `isError: true`. **Corrigido** depois da auditoria, com dois casos novos no teste (conferido pela sessão principal, sem nova auditoria).
+- C12: `inicio` nos limites do calendário gerava `OverflowError` em vez de `isError: true`. **Corrigido** depois da auditoria, com dois casos novos no teste Reauditoria em `50f81e2`: **C12 OK**, item C com 16 de 16.
 - Menores, não corrigidos: linha impossível de interpretar é descartada sem resposta de erro; entrada com BOM UTF-8 não é respondida.
 - R8 NAO (`FONTES.md`), R9 PARCIAL (README sem o MCP), R10 e R11 NV.
 
