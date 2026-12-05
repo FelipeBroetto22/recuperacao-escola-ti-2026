@@ -19,7 +19,7 @@ Estados da fase: `pendente` · `em andamento` · `auditada-ressalvas` · `fechad
 | 5 | E — Injeção indireta | 8 | pendente | — | — |
 | 6 | F — Contexto, custo, governança | 8 | pendente | — | — |
 | 7 | G — Voluntários com agentes | 11 | pendente | — | — |
-| 8 | H — Fluxo no Dify | 6 | pendente | — | — |
+| 8 | H — Fluxo no Dify | 6 | em andamento (importado, testado e exportado; falta auditoria) | — | — |
 | 9 | Fechamento e entrega | — | pendente | — | — |
 
 Pontos auditados como `OK`: **0 / 80**
@@ -32,7 +32,7 @@ Pontos auditados como `OK`: **0 / 80**
 | 2 | ~~Push sem credencial~~ **resolvido 05/12**: `gh` logado como FelipeBroetto22 | — | — |
 | 3 | `conferir.py` ausente no disco | Felipe | R11, validação final de formato |
 | 3b | ~~Python não instalado~~ **resolvido 05/12**: Python 3.12.10 | — | — |
-| 4 | Conta no Dify Cloud | Felipe | Fase 8 (item H, 6 pts) |
+| 4 | ~~Conta no Dify Cloud~~ **resolvido 05/12** | — | — |
 | 5 | Chave Gemini (opcional) | Felipe | só o provedor `gemini`; não trava pontos |
 
 ## Decisões em aberto
@@ -71,3 +71,4 @@ _(vazio — nenhuma fase fechada)_
   Fase 1: diagnóstico do item A, `requirements.in` + lock com hashes (22 pacotes), `Dockerfile` multi-stage, `.dockerignore`, ADR-06.
   `docker run --rm --network none te:testes` → 55 passed; `pip freeze` idêntico ao lock.
 - **05/12/2026** — Push da tag `referencia-2026-12-05` e da branch `trabalho-te` (`ebdfaef`). Workflows `setup` e `aplicar-prova` rodaram com sucesso e não commitaram nada; `main` segue em `1746ad4`.
+- **05/12/2026** — Item H: DSL importado no Dify Cloud por URL; testes manuais (3 CEPs + 1 inexistente, texto sem CEP, 6 CEPs → 5) passaram. `dify/ceps.yml` agora é o `app.yaml` exportado pelo Dify (pacote `.ifpkg`).

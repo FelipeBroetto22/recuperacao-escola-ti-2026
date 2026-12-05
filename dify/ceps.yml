@@ -1,528 +1,509 @@
-{
-  "app": {
-    "name": "ceps",
-    "mode": "workflow",
-    "description": "Consulta ate 5 CEPs no ViaCEP e devolve uma tabela Markdown.",
-    "icon": "📮",
-    "icon_background": "#FFEAD5",
-    "use_icon_as_answer_icon": false
-  },
-  "kind": "app",
-  "version": "0.3.0",
-  "dependencies": [],
-  "workflow": {
-    "conversation_variables": [],
-    "environment_variables": [],
-    "features": {},
-    "graph": {
-      "nodes": [
-        {
-          "id": "inicio",
-          "type": "custom",
-          "data": {
-            "type": "start",
-            "title": "Start",
-            "variables": [
-              {
-                "variable": "texto",
-                "label": "Texto com CEPs (sem hifen)",
-                "type": "paragraph",
-                "required": true,
-                "max_length": 2000,
-                "options": []
-              }
-            ]
-          },
-          "position": {
-            "x": 30,
-            "y": 250
-          },
-          "positionAbsolute": {
-            "x": 30,
-            "y": 250
-          },
-          "width": 244,
-          "height": 90,
-          "sourcePosition": "right",
-          "targetPosition": "left"
-        },
-        {
-          "id": "extrair",
-          "type": "custom",
-          "data": {
-            "type": "code",
-            "title": "Extrair CEPs",
-            "code_language": "python3",
-            "code": "import re\n\ndef main(texto: str) -> dict:\n    # exatamente 8 digitos: nao casa pedacos de numeros maiores (ex.: CPF)\n    todos = re.findall(r\"(?<![0-9])[0-9]{8}(?![0-9])\", texto or \"\")\n    ceps = todos[:5]  # no maximo 5 por execucao, os primeiros do texto\n    return {\"ceps\": ceps, \"quantidade\": len(ceps), \"aviso\": \"Nenhum CEP foi encontrado no texto.\"}\n",
-            "variables": [
-              {
-                "variable": "texto",
-                "value_selector": [
-                  "inicio",
-                  "texto"
-                ],
-                "value_type": "paragraph"
-              }
-            ],
-            "outputs": {
-              "ceps": {
-                "type": "array[string]",
-                "children": null
-              },
-              "quantidade": {
-                "type": "number",
-                "children": null
-              },
-              "aviso": {
-                "type": "string",
-                "children": null
-              }
-            }
-          },
-          "position": {
-            "x": 330,
-            "y": 250
-          },
-          "positionAbsolute": {
-            "x": 330,
-            "y": 250
-          },
-          "width": 244,
-          "height": 90,
-          "sourcePosition": "right",
-          "targetPosition": "left"
-        },
-        {
-          "id": "tem_cep",
-          "type": "custom",
-          "data": {
-            "type": "if-else",
-            "title": "Tem CEP?",
-            "cases": [
-              {
-                "id": "true",
-                "case_id": "true",
-                "logical_operator": "and",
-                "conditions": [
-                  {
-                    "id": "c1",
-                    "variable_selector": [
-                      "extrair",
-                      "quantidade"
-                    ],
-                    "comparison_operator": ">",
-                    "value": "0",
-                    "varType": "number"
-                  }
-                ]
-              }
-            ]
-          },
-          "position": {
-            "x": 630,
-            "y": 250
-          },
-          "positionAbsolute": {
-            "x": 630,
-            "y": 250
-          },
-          "width": 244,
-          "height": 126,
-          "sourcePosition": "right",
-          "targetPosition": "left"
-        },
-        {
-          "id": "fim_sem_cep",
-          "type": "custom",
-          "data": {
-            "type": "end",
-            "title": "End sem CEP",
-            "outputs": [
-              {
-                "variable": "aviso",
-                "value_selector": [
-                  "extrair",
-                  "aviso"
-                ],
-                "value_type": "string"
-              }
-            ]
-          },
-          "position": {
-            "x": 930,
-            "y": 520
-          },
-          "positionAbsolute": {
-            "x": 930,
-            "y": 520
-          },
-          "width": 244,
-          "height": 90,
-          "sourcePosition": "right",
-          "targetPosition": "left"
-        },
-        {
-          "id": "consultar",
-          "type": "custom",
-          "data": {
-            "type": "iteration",
-            "title": "Consultar cada CEP",
-            "iterator_selector": [
-              "extrair",
-              "ceps"
-            ],
-            "iterator_input_type": "array[string]",
-            "output_selector": [
-              "validar",
-              "linha"
-            ],
-            "output_type": "array[string]",
-            "start_node_id": "consultarstart",
-            "is_parallel": false,
-            "parallel_nums": 10,
-            "error_handle_mode": "terminated",
-            "flatten_output": true,
-            "width": 700,
-            "height": 220
-          },
-          "position": {
-            "x": 930,
-            "y": 180
-          },
-          "positionAbsolute": {
-            "x": 930,
-            "y": 180
-          },
-          "width": 700,
-          "height": 220,
-          "sourcePosition": "right",
-          "targetPosition": "left",
-          "zIndex": 1
-        },
-        {
-          "id": "consultarstart",
-          "type": "custom-iteration-start",
-          "data": {
-            "type": "iteration-start",
-            "title": "",
-            "isInIteration": true
-          },
-          "position": {
-            "x": 24,
-            "y": 68
-          },
-          "positionAbsolute": {
-            "x": 954,
-            "y": 248
-          },
-          "width": 44,
-          "height": 48,
-          "sourcePosition": "right",
-          "targetPosition": "left",
-          "parentId": "consultar",
-          "extent": "parent",
-          "zIndex": 1002,
-          "draggable": false,
-          "selectable": false
-        },
-        {
-          "id": "viacep",
-          "type": "custom",
-          "data": {
-            "type": "http-request",
-            "title": "ViaCEP",
-            "method": "get",
-            "url": "https://viacep.com.br/ws/{{#consultar.item#}}/json/",
-            "headers": "",
-            "params": "",
-            "body": {
-              "type": "none",
-              "data": []
-            },
-            "authorization": {
-              "type": "no-auth",
-              "config": null
-            },
-            "timeout": {
-              "max_connect_timeout": 10,
-              "max_read_timeout": 20,
-              "max_write_timeout": 10
-            },
-            "ssl_verify": true,
-            "variables": [],
-            "retry_config": {
-              "retry_enabled": true,
-              "max_retries": 2,
-              "retry_interval": 1000
-            },
-            "isInIteration": true,
-            "iteration_id": "consultar"
-          },
-          "position": {
-            "x": 128,
-            "y": 68
-          },
-          "positionAbsolute": {
-            "x": 1058,
-            "y": 248
-          },
-          "width": 244,
-          "height": 90,
-          "sourcePosition": "right",
-          "targetPosition": "left",
-          "parentId": "consultar",
-          "extent": "parent",
-          "zIndex": 1002
-        },
-        {
-          "id": "validar",
-          "type": "custom",
-          "data": {
-            "type": "code",
-            "title": "Validar resposta",
-            "code_language": "python3",
-            "code": "import json\n\ndef main(cep: str, status: int, corpo: str) -> dict:\n    try:\n        dados = json.loads(corpo) if status == 200 else {}\n    except ValueError:\n        dados = {}\n    if not isinstance(dados, dict) or dados.get(\"erro\") or not dados.get(\"cep\"):\n        return {\"linha\": f\"| {cep} | n\\u00e3o encontrado | - | - | - |\"}\n    def campo(nome):\n        return str(dados.get(nome) or \"-\").replace(\"|\", \"/\")\n    return {\"linha\": f\"| {cep} | {campo('logradouro')} | {campo('bairro')} | {campo('localidade')} | {campo('uf')} |\"}\n",
-            "variables": [
-              {
-                "variable": "cep",
-                "value_selector": [
-                  "consultar",
-                  "item"
-                ],
-                "value_type": "string"
-              },
-              {
-                "variable": "status",
-                "value_selector": [
-                  "viacep",
-                  "status_code"
-                ],
-                "value_type": "number"
-              },
-              {
-                "variable": "corpo",
-                "value_selector": [
-                  "viacep",
-                  "body"
-                ],
-                "value_type": "string"
-              }
-            ],
-            "outputs": {
-              "linha": {
-                "type": "string",
-                "children": null
-              }
-            },
-            "isInIteration": true,
-            "iteration_id": "consultar"
-          },
-          "position": {
-            "x": 432,
-            "y": 68
-          },
-          "positionAbsolute": {
-            "x": 1362,
-            "y": 248
-          },
-          "width": 244,
-          "height": 90,
-          "sourcePosition": "right",
-          "targetPosition": "left",
-          "parentId": "consultar",
-          "extent": "parent",
-          "zIndex": 1002
-        },
-        {
-          "id": "tabela",
-          "type": "custom",
-          "data": {
-            "type": "code",
-            "title": "Montar tabela",
-            "code_language": "python3",
-            "code": "def main(linhas: list) -> dict:\n    cabecalho = [\"| CEP | Logradouro | Bairro | Cidade | UF |\", \"| --- | --- | --- | --- | --- |\"]\n    return {\"tabela\": \"\\n\".join(cabecalho + list(linhas))}\n",
-            "variables": [
-              {
-                "variable": "linhas",
-                "value_selector": [
-                  "consultar",
-                  "output"
-                ],
-                "value_type": "array[string]"
-              }
-            ],
-            "outputs": {
-              "tabela": {
-                "type": "string",
-                "children": null
-              }
-            }
-          },
-          "position": {
-            "x": 1690,
-            "y": 250
-          },
-          "positionAbsolute": {
-            "x": 1690,
-            "y": 250
-          },
-          "width": 244,
-          "height": 90,
-          "sourcePosition": "right",
-          "targetPosition": "left"
-        },
-        {
-          "id": "fim",
-          "type": "custom",
-          "data": {
-            "type": "end",
-            "title": "End",
-            "outputs": [
-              {
-                "variable": "resultado",
-                "value_selector": [
-                  "tabela",
-                  "tabela"
-                ],
-                "value_type": "string"
-              }
-            ]
-          },
-          "position": {
-            "x": 1990,
-            "y": 250
-          },
-          "positionAbsolute": {
-            "x": 1990,
-            "y": 250
-          },
-          "width": 244,
-          "height": 90,
-          "sourcePosition": "right",
-          "targetPosition": "left"
-        }
-      ],
-      "edges": [
-        {
-          "id": "inicio-source-extrair",
-          "source": "inicio",
-          "target": "extrair",
-          "sourceHandle": "source",
-          "targetHandle": "target",
-          "type": "custom",
-          "data": {
-            "sourceType": "start",
-            "targetType": "code",
-            "isInIteration": false
-          },
-          "zIndex": 0
-        },
-        {
-          "id": "extrair-source-tem_cep",
-          "source": "extrair",
-          "target": "tem_cep",
-          "sourceHandle": "source",
-          "targetHandle": "target",
-          "type": "custom",
-          "data": {
-            "sourceType": "code",
-            "targetType": "if-else",
-            "isInIteration": false
-          },
-          "zIndex": 0
-        },
-        {
-          "id": "tem_cep-true-consultar",
-          "source": "tem_cep",
-          "target": "consultar",
-          "sourceHandle": "true",
-          "targetHandle": "target",
-          "type": "custom",
-          "data": {
-            "sourceType": "if-else",
-            "targetType": "iteration",
-            "isInIteration": false
-          },
-          "zIndex": 0
-        },
-        {
-          "id": "tem_cep-false-fim_sem_cep",
-          "source": "tem_cep",
-          "target": "fim_sem_cep",
-          "sourceHandle": "false",
-          "targetHandle": "target",
-          "type": "custom",
-          "data": {
-            "sourceType": "if-else",
-            "targetType": "end",
-            "isInIteration": false
-          },
-          "zIndex": 0
-        },
-        {
-          "id": "consultarstart-source-viacep",
-          "source": "consultarstart",
-          "target": "viacep",
-          "sourceHandle": "source",
-          "targetHandle": "target",
-          "type": "custom",
-          "data": {
-            "sourceType": "iteration-start",
-            "targetType": "http-request",
-            "isInIteration": true,
-            "iteration_id": "consultar"
-          },
-          "zIndex": 1002
-        },
-        {
-          "id": "viacep-source-validar",
-          "source": "viacep",
-          "target": "validar",
-          "sourceHandle": "source",
-          "targetHandle": "target",
-          "type": "custom",
-          "data": {
-            "sourceType": "http-request",
-            "targetType": "code",
-            "isInIteration": true,
-            "iteration_id": "consultar"
-          },
-          "zIndex": 1002
-        },
-        {
-          "id": "consultar-source-tabela",
-          "source": "consultar",
-          "target": "tabela",
-          "sourceHandle": "source",
-          "targetHandle": "target",
-          "type": "custom",
-          "data": {
-            "sourceType": "iteration",
-            "targetType": "code",
-            "isInIteration": false
-          },
-          "zIndex": 0
-        },
-        {
-          "id": "tabela-source-fim",
-          "source": "tabela",
-          "target": "fim",
-          "sourceHandle": "source",
-          "targetHandle": "target",
-          "type": "custom",
-          "data": {
-            "sourceType": "code",
-            "targetType": "end",
-            "isInIteration": false
-          },
-          "zIndex": 0
-        }
-      ],
-      "viewport": {
-        "x": 0,
-        "y": 0,
-        "zoom": 0.6
-      }
-    }
-  }
-}
+app:
+  description: Consulta ate 5 CEPs no ViaCEP e devolve uma tabela Markdown.
+  icon: 📮
+  icon_background: '#FFEAD5'
+  icon_type: emoji
+  mode: workflow
+  name: ceps
+  use_icon_as_answer_icon: false
+dependencies: []
+kind: app
+site:
+  chat_color_theme: null
+  chat_color_theme_inverted: false
+  copyright: null
+  custom_disclaimer: ''
+  default_language: pt-BR
+  description: null
+  icon: 📮
+  icon_background: '#FFEAD5'
+  icon_type: emoji
+  input_placeholder: null
+  privacy_policy: null
+  show_workflow_steps: true
+  title: ceps
+  use_icon_as_answer_icon: false
+version: 0.7.0
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      allowed_file_extensions:
+      - .JPG
+      - .JPEG
+      - .PNG
+      - .GIF
+      - .WEBP
+      - .SVG
+      allowed_file_types:
+      - image
+      allowed_file_upload_methods:
+      - local_file
+      - remote_url
+      enabled: false
+      fileUploadConfig:
+        attachment_image_file_size_limit: 2
+        audio_file_size_limit: 50
+        batch_count_limit: 5
+        file_size_limit: 15
+        file_upload_limit: 50
+        image_file_batch_limit: 10
+        image_file_size_limit: 10
+        knowledge_file_size_limit: 15
+        single_chunk_attachment_limit: 10
+        skill_file_size_limit: 50
+        video_file_size_limit: 100
+        workflow_file_upload_limit: 10
+      image:
+        enabled: false
+        number_limits: 3
+        transfer_methods:
+        - local_file
+        - remote_url
+      number_limits: 3
+    opening_statement: ''
+    retriever_resource:
+      enabled: false
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions: []
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ''
+      voice: ''
+  graph:
+    edges:
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: start
+        targetType: code
+      id: inicio-source-extrair
+      source: inicio
+      sourceHandle: source
+      target: extrair
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: if-else
+      id: extrair-source-tem_cep
+      source: extrair
+      sourceHandle: source
+      target: tem_cep
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: iteration
+      id: tem_cep-true-consultar
+      source: tem_cep
+      sourceHandle: 'true'
+      target: consultar
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: if-else
+        targetType: end
+      id: tem_cep-false-fim_sem_cep
+      source: tem_cep
+      sourceHandle: 'false'
+      target: fim_sem_cep
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: true
+        isInLoop: false
+        iteration_id: consultar
+        sourceType: iteration-start
+        targetType: http-request
+      id: consultarstart-source-viacep
+      source: consultarstart
+      sourceHandle: source
+      target: viacep
+      targetHandle: target
+      type: custom
+      zIndex: 1001
+    - data:
+        isInIteration: true
+        isInLoop: false
+        iteration_id: consultar
+        sourceType: http-request
+        targetType: code
+      id: viacep-source-validar
+      source: viacep
+      sourceHandle: source
+      target: validar
+      targetHandle: target
+      type: custom
+      zIndex: 1001
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: iteration
+        targetType: code
+      id: consultar-source-tabela
+      source: consultar
+      sourceHandle: source
+      target: tabela
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    - data:
+        isInIteration: false
+        isInLoop: false
+        sourceType: code
+        targetType: end
+      id: tabela-source-fim
+      source: tabela
+      sourceHandle: source
+      target: fim
+      targetHandle: target
+      type: custom
+      zIndex: 0
+    nodes:
+    - data:
+        selected: false
+        title: Start
+        type: start
+        variables:
+        - label: Texto com CEPs (sem hifen)
+          max_length: 2000
+          options: []
+          required: true
+          type: paragraph
+          variable: texto
+      height: 109
+      id: inicio
+      position:
+        x: 30
+        y: 250
+      positionAbsolute:
+        x: 30
+        y: 250
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+      zIndex: 0
+    - data:
+        code: "import re\n\ndef main(texto: str) -> dict:\n    # exatamente 8 digitos:\
+          \ nao casa pedacos de numeros maiores (ex.: CPF)\n    todos = re.findall(r\"\
+          (?<![0-9])[0-9]{8}(?![0-9])\", texto or \"\")\n    ceps = todos[:5]  # no\
+          \ maximo 5 por execucao, os primeiros do texto\n    return {\"ceps\": ceps,\
+          \ \"quantidade\": len(ceps), \"aviso\": \"Nenhum CEP foi encontrado no texto.\"\
+          }\n"
+        code_language: python3
+        outputs:
+          aviso:
+            children: null
+            type: string
+          ceps:
+            children: null
+            type: array[string]
+          quantidade:
+            children: null
+            type: number
+        selected: false
+        title: Extrair CEPs
+        type: code
+        variables:
+        - value_selector:
+          - inicio
+          - texto
+          value_type: paragraph
+          variable: texto
+      height: 52
+      id: extrair
+      position:
+        x: 330
+        y: 250
+      positionAbsolute:
+        x: 330
+        y: 250
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+      zIndex: 0
+    - data:
+        cases:
+        - case_id: 'true'
+          conditions:
+          - comparison_operator: '>'
+            id: c1
+            value: '0'
+            varType: number
+            variable_selector:
+            - extrair
+            - quantidade
+          id: 'true'
+          logical_operator: and
+        selected: false
+        title: Tem CEP?
+        type: if-else
+      height: 124
+      id: tem_cep
+      position:
+        x: 630
+        y: 250
+      positionAbsolute:
+        x: 630
+        y: 250
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+      zIndex: 0
+    - data:
+        outputs:
+        - value_selector:
+          - extrair
+          - aviso
+          value_type: string
+          variable: aviso
+        selected: false
+        title: End sem CEP
+        type: end
+      height: 88
+      id: fim_sem_cep
+      position:
+        x: 930
+        y: 520
+      positionAbsolute:
+        x: 930
+        y: 520
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+      zIndex: 0
+    - data:
+        error_handle_mode: terminated
+        flatten_output: true
+        height: 244
+        is_parallel: false
+        iterator_input_type: array[string]
+        iterator_selector:
+        - extrair
+        - ceps
+        output_selector:
+        - validar
+        - linha
+        output_type: array[string]
+        parallel_nums: 10
+        selected: false
+        start_node_id: consultarstart
+        title: Consultar cada CEP
+        type: iteration
+        width: 700
+      height: 244
+      id: consultar
+      position:
+        x: 930
+        y: 180
+      positionAbsolute:
+        x: 930
+        y: 180
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 700
+      zIndex: 0
+    - data:
+        isInIteration: true
+        selected: false
+        title: ''
+        type: iteration-start
+      draggable: false
+      extent: parent
+      height: 48
+      id: consultarstart
+      parentId: consultar
+      position:
+        x: 24
+        y: 68
+      positionAbsolute:
+        x: 954
+        y: 248
+      selectable: false
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom-iteration-start
+      width: 44
+      zIndex: 1001
+    - data:
+        authorization:
+          config: null
+          type: no-auth
+        body:
+          data: []
+          type: none
+        headers: ''
+        isInIteration: true
+        iteration_id: consultar
+        method: get
+        params: ''
+        retry_config:
+          max_retries: 2
+          retry_enabled: true
+          retry_interval: 1000
+        selected: false
+        ssl_verify: true
+        timeout:
+          max_connect_timeout: 10
+          max_read_timeout: 20
+          max_write_timeout: 10
+        title: ViaCEP
+        type: http-request
+        url: https://viacep.com.br/ws/{{#consultar.item#}}/json/
+        variables: []
+      extent: parent
+      height: 156
+      id: viacep
+      parentId: consultar
+      position:
+        x: 128
+        y: 68
+      positionAbsolute:
+        x: 1058
+        y: 248
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+      zIndex: 1001
+    - data:
+        code: "import json\n\ndef main(cep: str, status: int, corpo: str) -> dict:\n\
+          \    try:\n        dados = json.loads(corpo) if status == 200 else {}\n\
+          \    except ValueError:\n        dados = {}\n    if not isinstance(dados,\
+          \ dict) or dados.get(\"erro\") or not dados.get(\"cep\"):\n        return\
+          \ {\"linha\": f\"| {cep} | n\\u00e3o encontrado | - | - | - |\"}\n    def\
+          \ campo(nome):\n        return str(dados.get(nome) or \"-\").replace(\"\
+          |\", \"/\")\n    return {\"linha\": f\"| {cep} | {campo('logradouro')} |\
+          \ {campo('bairro')} | {campo('localidade')} | {campo('uf')} |\"}\n"
+        code_language: python3
+        isInIteration: true
+        iteration_id: consultar
+        outputs:
+          linha:
+            children: null
+            type: string
+        selected: false
+        title: Validar resposta
+        type: code
+        variables:
+        - value_selector:
+          - consultar
+          - item
+          value_type: string
+          variable: cep
+        - value_selector:
+          - viacep
+          - status_code
+          value_type: number
+          variable: status
+        - value_selector:
+          - viacep
+          - body
+          value_type: string
+          variable: corpo
+      extent: parent
+      height: 52
+      id: validar
+      parentId: consultar
+      position:
+        x: 432
+        y: 68
+      positionAbsolute:
+        x: 1362
+        y: 248
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+      zIndex: 1001
+    - data:
+        code: "def main(linhas: list) -> dict:\n    cabecalho = [\"| CEP | Logradouro\
+          \ | Bairro | Cidade | UF |\", \"| --- | --- | --- | --- | --- |\"]\n   \
+          \ return {\"tabela\": \"\\n\".join(cabecalho + list(linhas))}\n"
+        code_language: python3
+        outputs:
+          tabela:
+            children: null
+            type: string
+        selected: false
+        title: Montar tabela
+        type: code
+        variables:
+        - value_selector:
+          - consultar
+          - output
+          value_type: array[string]
+          variable: linhas
+      height: 52
+      id: tabela
+      position:
+        x: 1690
+        y: 250
+      positionAbsolute:
+        x: 1690
+        y: 250
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+      zIndex: 0
+    - data:
+        outputs:
+        - value_selector:
+          - tabela
+          - tabela
+          value_type: string
+          variable: resultado
+        selected: false
+        title: End
+        type: end
+      height: 88
+      id: fim
+      position:
+        x: 1990
+        y: 250
+      positionAbsolute:
+        x: 1990
+        y: 250
+      selected: false
+      sourcePosition: right
+      targetPosition: left
+      type: custom
+      width: 242
+      zIndex: 0
+    viewport:
+      x: -757.02328461729
+      y: 289.41788456774833
+      zoom: 0.5461976715382709
+  rag_pipeline_variables: []
