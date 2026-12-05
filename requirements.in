@@ -1,0 +1,10 @@
+# Dependências diretas do projeto (fonte legível).
+# O requirements.txt é GERADO a partir deste arquivo, dentro do python:3.12-slim:
+#   docker run --rm -v "$PWD:/w" -w /w python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 \
+#     sh -c "pip install -q pip-tools==7.7.0 && pip-compile --generate-hashes --strip-extras --allow-unsafe -o requirements.txt requirements.in"
+# Ver docs/adr/ADR-06-build-reproduzivel.md.
+fastapi==0.165.0
+uvicorn==0.55.0
+httpx==0.29.0
+pydantic==2.14.4
+pytest==9.2.0
