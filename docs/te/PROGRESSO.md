@@ -19,10 +19,10 @@ Estados da fase: `pendente` · `em andamento` · `auditada-ressalvas` · `fechad
 | 5 | E — Injeção indireta | 8 | pendente | — | — |
 | 6 | F — Contexto, custo, governança | 8 | pendente | — | — |
 | 7 | G — Voluntários com agentes | 11 | pendente | — | — |
-| 8 | H — Fluxo no Dify | 6 | em andamento (importado, testado e exportado; falta auditoria) | — | — |
+| 8 | H — Fluxo no Dify | 6 | fechada | 05/12 | H1–H11 OK |
 | 9 | Fechamento e entrega | — | pendente | — | — |
 
-Pontos auditados como `OK`: **6 / 80**
+Pontos auditados como `OK`: **12 / 80**
 
 ## Bloqueadores abertos
 
@@ -57,6 +57,13 @@ Cada linha aqui registra uma escolha de implementação que divergiu do `PLANO-T
 ## Log de auditorias
 
 Em ordem cronológica inversa. Cada entrada é colada do relatório do `auditor-te`.
+
+### 05/12/2026 — Fase 8 (H) + bloco R
+
+APROVADA COM RESSALVAS: 17 OK · 1 PARCIAL · 2 NAO · 2 NV (22).
+- H1–H11 OK (leitura do DSL e execução local do código dos nós com ViaCEP real; execução na tela do Dify é relato da sessão principal).
+- R1–R5, R7 OK. R6, R11 NV. R9 PARCIAL. R8, R10 NAO.
+- Opcional: nó ViaCEP sem tratamento de erro (iteração `terminated`): timeout/5xx pode derrubar a execução.
 
 ### 05/12/2026 — Fases 1 e 2 + bloco R (auditor em subagente, instruções de `auditor-te.md`)
 
