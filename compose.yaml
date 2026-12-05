@@ -72,6 +72,7 @@ services:
       API_BASE_URL: http://api:8080
       ASSISTENTE_PROVEDOR: ${ASSISTENTE_PROVEDOR:-simulado}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
     healthcheck:
       disable: true
     depends_on:
