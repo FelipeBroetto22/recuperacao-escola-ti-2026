@@ -10,7 +10,7 @@ cima; preço de entrada US$ 0,30 por milhão e 1.800 execuções por mês (`vari
 
 | Montagem | Tokens | US$ por execução | US$ por mês |
 | --- | ---: | ---: | ---: |
-| 1. Todos os arquivos de texto | 169.022 | 0,050707 | 91,27 |
+| 1. Todos os arquivos de texto | 169.045 | 0,050714 | 91,28 |
 | 2. Somente os referenciados | 20.406 | 0,006122 | 11,02 |
 | 3. `AGENTS.md` + Skill + referenciados | 21.336 | 0,006401 | 11,52 |
 
