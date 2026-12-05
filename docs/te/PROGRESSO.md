@@ -12,7 +12,7 @@ Estados da fase: `pendente` · `em andamento` · `auditada-ressalvas` · `fechad
 | Fase | Item | Pts | Estado | Fechada em | Veredito |
 | --- | --- | --- | --- | --- | --- |
 | 0 | Branch + `variante/te.json` | — | em andamento (falta push) | — | — |
-| 1 | A — Build reproduzível | 6 | pendente | — | — |
+| 1 | A — Build reproduzível | 6 | em andamento (lock, Dockerfile e ADR-06 prontos; A5 depende do `compose.yaml` da Fase 2) | — | — |
 | 2 | B — Docker Compose | 11 | pendente | — | — |
 | 3 | C — Servidor MCP | 16 | pendente | — | — |
 | 4 | D — Assistente | 14 | pendente | — | — |
@@ -28,10 +28,10 @@ Pontos auditados como `OK`: **0 / 80**
 
 | # | Bloqueador | Dono | Trava |
 | --- | --- | --- | --- |
-| 1 | Docker Desktop **não instalado** na máquina atual (05/12) | Felipe | começar as Fases 1 a 8 |
-| 2 | Push: credencial da conta FelipeBroetto22 ainda não configurada nesta máquina (`gh` não instalado) | Felipe | o push da Fase 0 e a entrega (Fase 9) |
+| 1 | ~~Docker Desktop não instalado~~ **resolvido 05/12**: Docker 29.10.1 / Compose v5.8.1 | — | — |
+| 2 | Push: `gh` instalado, falta `gh auth login` como FelipeBroetto22 | Felipe | push da branch e da tag `referencia-2026-12-05`; a entrega (Fase 9) |
 | 3 | `conferir.py` ausente no disco | Felipe | R11, validação final de formato |
-| 3b | Python não instalado no host (só o alias da Store) | Felipe | rodar `python conferir.py` (R11) |
+| 3b | ~~Python não instalado~~ **resolvido 05/12**: Python 3.12.10 | — | — |
 | 4 | Conta no Dify Cloud | Felipe | Fase 8 (item H, 6 pts) |
 | 5 | Chave Gemini (opcional) | Felipe | só o provedor `gemini`; não trava pontos |
 
@@ -45,11 +45,12 @@ Pontos auditados como `OK`: **0 / 80**
 
 ## Desvios aceitos do plano
 
-Nada ainda. Cada linha aqui registra uma escolha de implementação que divergiu do `PLANO-TRABALHO-TE.md`
+Cada linha aqui registra uma escolha de implementação que divergiu do `PLANO-TRABALHO-TE.md`
 **sem** violar `docs/te/REQUISITOS.md`, com o motivo. O plano é atualizado junto.
 
 | # | Fase | Plano dizia | Ficou | Motivo |
 | --- | --- | --- | --- | --- |
+| 1 | 1 | Causa do item A = deriva de transitivos quebrando a suíte (seção 0.1) | Causa reproduzida = imagem sem a suíte (`no tests ran`, exit 5) **mais** deriva latente de 17 transitivos com avisos de remoção | Em 05/12 a suíte passa com os transitivos atuais; a ADR-06 registra o que foi de fato observado. Correção é a mesma do plano |
 
 ---
 
@@ -66,3 +67,6 @@ _(vazio — nenhuma fase fechada)_
   Aparato de auditoria commitado em seguida. Push pendente da credencial do Felipe.
   Repo com `core.autocrlf=false` (arquivos em LF, como no remoto — importante para o build Linux).
   Prazo: e-mail até **13/12/2026 23h59** (14/12 é resultado e entrevista).
+- **05/12/2026** — Docker, Python e gh instalados. Tag local `referencia-2026-12-05` → `1746ad4` (estado intacto do repo; aguardando login para push).
+  Fase 1: diagnóstico do item A, `requirements.in` + lock com hashes (22 pacotes), `Dockerfile` multi-stage, `.dockerignore`, ADR-06.
+  `docker run --rm --network none te:testes` → 55 passed; `pip freeze` idêntico ao lock.

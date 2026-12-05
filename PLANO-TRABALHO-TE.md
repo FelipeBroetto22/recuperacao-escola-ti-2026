@@ -26,6 +26,8 @@ O que **não existe** e é 100% novo: `compose.yaml`, serviço `mocks` autônomo
 
 ### 0.1 Item A — causa raiz investigada
 
+> **Atualização 05/12/2026 (Docker real, Linux/py3.12):** a imagem do `Containerfile` construída com `--no-cache` sai com `no tests ran` (exit 5) porque o `.dockerignore`/`COPY` deixam a suíte de fora; com a suíte montada, os 55 passam hoje, inclusive sem rede. A deriva de transitivos abaixo é real, mas ainda latente. Evidência e decisão em `docs/adr/ADR-06-build-reproduzivel.md` (desvio 1 no `PROGRESSO.md`).
+
 Rodei a suíte num ambiente limpo criado a partir do `requirements.txt` do repositório. **Resultado: 55 passed**, mas o `pip freeze` revela a causa:
 
 > Ressalva: esse venv rodou em **Python 3.13.2 no Windows**, não em `python:3.12-slim`. Portanto "55 passed" **não refuta** a falha no container — só mostra que a resolução de dependências já está derivando.
