@@ -25,10 +25,13 @@ nenhuma atividade é criada; outro caso cobre o uso normal.
 
 ## O que continua exposto
 
-- **O servidor MCP usado por um harness.** `registrar_atividade` é oferecida de propósito. Um agente que leia
-  uma descrição maliciosa (por `consultar_parceiro`, por arquivos ou por outra fonte no mesmo contexto) pode
-  pedir a escrita, e a allowlist do assistente **não se aplica**. Ali a barreira é a aprovação humana de
-  cada chamada no harness; não ative aprovação automática para essa ferramenta.
+- **O servidor MCP usado por um harness.** `registrar_atividade` é oferecida de propósito. Um agente que
+  leia texto malicioso (campos do parceiro por `consultar_parceiro`, a descrição de um projeto lida pela API
+  ou em arquivos, ou outra fonte no mesmo contexto) pode pedir a escrita, e a allowlist do assistente
+  **não se aplica**. Ali a barreira é a aprovação humana de cada chamada no harness; não ative aprovação
+  automática para essa ferramenta.
+- **Dados de entrada falsos.** O relatório é calculado sobre o que foi gravado; atividades inventadas ou
+  horas erradas distorcem a análise sem nenhuma injeção.
 - **A API não tem autenticação.** Quem alcança a porta 8137 grava direto, sem passar por modelo nenhum.
 - **O conteúdo da resposta.** O texto malicioso ainda pode levar o modelo a dar um `risco` errado ou a
   escrever `resumo` e `justificativa` enganosos, que passam no schema. Leia-os como sugestão.
