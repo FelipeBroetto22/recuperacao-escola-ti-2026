@@ -144,3 +144,18 @@ curl -X POST http://localhost:8109/projetos \
 2. **Escrita concentrada em arquivo SQLite único:** atende com segurança transacional uma instância acoplada ao volume `/data`, mas escalonamento horizontal com múltiplos containers exigiria migração para PostgreSQL.
 3. **Segredo único de webhook:** `WEBHOOK_SECRET` aceita uma chave ativa por vez; rotação sem janela de indisponibilidade pediria validação simultânea de chave atual e anterior.
 4. **CI de testes da aplicação:** como `.github/` é caminho protegido do template, a suíte `pytest` é executada localmente antes de cada PR e complementada pelos checks oficiais do `/auto-correcao`.
+
+## Fluxo no Dify (consulta de CEPs)
+
+DSL em [`dify/ceps.yml`](dify/ceps.yml), app do tipo Workflow. No Dify: **Criar → Importar App**.
+Consulta no máximo 5 CEPs por execução, os primeiros do texto.
+
+Entrada de teste (três CEPs existentes e um inexistente):
+
+```
+Entregas: 01001000, 20040002 e 30130010; tambem 99999999.
+```
+
+Esperado: tabela em Markdown com as três primeiras linhas preenchidas e `99999999` como "não encontrado".
+Um texto sem sequência de exatamente 8 dígitos devolve o aviso de que nenhum CEP foi encontrado.
+

@@ -139,7 +139,7 @@
             "title": "End sem CEP",
             "outputs": [
               {
-                "variable": "resultado",
+                "variable": "aviso",
                 "value_selector": [
                   "extrair",
                   "aviso"
