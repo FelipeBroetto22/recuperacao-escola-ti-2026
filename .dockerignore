@@ -1,11 +1,16 @@
+# O que entra em cada imagem é decidido pelos COPY de cada stage do Dockerfile.
+# Aqui só fica de fora o que nunca deve ir para imagem nenhuma.
+# docs/, tests/, scripts/ e evidencias/ ENTRAM: o stage "testes" precisa deles (itens A e F).
 .git
-.github
 .venv
 venv
+env
 __pycache__
 *.py[cod]
 .pytest_cache
 .env
+.env.*
+!.env.example
 *.db
 *.db-wal
 *.db-shm
@@ -13,7 +18,4 @@ resultados
 result-*.json
 nota.json
 pytest.log
-evidencias
-docs
-tests
-scripts
+conferir.py
