@@ -1,0 +1,82 @@
+# Conferência: docker compose --profile "*" build --no-cache && docker compose up -d
+# Só "api" e "mocks" sobem no up; testes, mcp e assistente usam profiles.
+
+x-runtime: &runtime
+  build:
+    context: .
+    target: runtime
+
+services:
+  api:
+    <<: *runtime
+    ports:
+      - "8137:8080"   # porta_api_host de variante/te.json
+    environment:
+      VIACEP_BASE_URL: http://mocks:9001/ws
+      WEBHOOK_URL: http://mocks:9001/hook
+      # segredo fictício, só entre containers locais
+      WEBHOOK_SECRET: segredo-ficticio-exemplo-conecta-2026
+    volumes:
+      - dados:/data
+    depends_on:
+      mocks:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/saude', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mocks:
+    <<: *runtime
+    command: ["uvicorn", "src.mocks_servico:app", "--host", "0.0.0.0", "--port", "9001"]
+    environment:
+      WEBHOOK_SECRET: segredo-ficticio-exemplo-conecta-2026
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9001/saude', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  testes:
+    profiles: ["testes"]
+    build:
+      context: .
+      target: testes
+    # Banco próprio (/tmp), sem o volume "dados". API_BASE_URL é usado por scripts/popular.py.
+    environment:
+      DATABASE_PATH: /tmp/testes.db
+      API_BASE_URL: http://api:8080
+    depends_on:
+      api:
+        condition: service_healthy
+
+  mcp:
+    <<: *runtime
+    profiles: ["mcp"]
+    entrypoint: ["python", "-m", "src.mcp.servidor"]
+    stdin_open: true
+    environment:
+      API_BASE_URL: http://api:8080
+    healthcheck:
+      disable: true
+    depends_on:
+      api:
+        condition: service_healthy
+
+  assistente:
+    <<: *runtime
+    profiles: ["assistente"]
+    entrypoint: ["python", "-m", "src.assistente"]   # o id vem como argumento do run
+    environment:
+      API_BASE_URL: http://api:8080
+      ASSISTENTE_PROVEDOR: ${ASSISTENTE_PROVEDOR:-simulado}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    healthcheck:
+      disable: true
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  dados: {}

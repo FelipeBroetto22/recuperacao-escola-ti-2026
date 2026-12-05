@@ -12,8 +12,8 @@ Estados da fase: `pendente` · `em andamento` · `auditada-ressalvas` · `fechad
 | Fase | Item | Pts | Estado | Fechada em | Veredito |
 | --- | --- | --- | --- | --- | --- |
 | 0 | Branch + `variante/te.json` | — | fechada | 05/12 | push feito; workflows sem commits |
-| 1 | A — Build reproduzível | 6 | em andamento (lock, Dockerfile e ADR-06 prontos; A5 depende do `compose.yaml` da Fase 2) | — | — |
-| 2 | B — Docker Compose | 11 | pendente | — | — |
+| 1 | A — Build reproduzível | 6 | fechada | 05/12 | A1–A5 OK |
+| 2 | B — Docker Compose | 11 | auditada-ressalvas | — | 11 OK; B4 NV e B7 PARCIAL (dependem do assistente, Fase 4) |
 | 3 | C — Servidor MCP | 16 | pendente | — | — |
 | 4 | D — Assistente | 14 | pendente | — | — |
 | 5 | E — Injeção indireta | 8 | pendente | — | — |
@@ -22,7 +22,7 @@ Estados da fase: `pendente` · `em andamento` · `auditada-ressalvas` · `fechad
 | 8 | H — Fluxo no Dify | 6 | em andamento (importado, testado e exportado; falta auditoria) | — | — |
 | 9 | Fechamento e entrega | — | pendente | — | — |
 
-Pontos auditados como `OK`: **0 / 80**
+Pontos auditados como `OK`: **6 / 80**
 
 ## Bloqueadores abertos
 
@@ -57,6 +57,14 @@ Cada linha aqui registra uma escolha de implementação que divergiu do `PLANO-T
 ## Log de auditorias
 
 Em ordem cronológica inversa. Cada entrada é colada do relatório do `auditor-te`.
+
+### 05/12/2026 — Fases 1 e 2 + bloco R (auditor em subagente, instruções de `auditor-te.md`)
+
+APROVADA COM RESSALVAS: 22 OK · 2 PARCIAL · 2 NAO · 3 NV (29).
+- A1–A5 OK. B1–B3, B5, B6, B8–B13 OK. R1–R5, R7 OK.
+- B4 NV, B7 PARCIAL, R6 NV: reconferir na Fase 4 (assistente).
+- R8 NAO (`FONTES.md`), R9 PARCIAL (README), R10 NAO (fases pendentes), R11 NV (`conferir.py` ausente).
+- Risco: nenhum serviço roda `python -m src.integracoes --loop`; o webhook só é entregue manualmente (decidir).
 
 _(vazio — nenhuma fase fechada)_
 
