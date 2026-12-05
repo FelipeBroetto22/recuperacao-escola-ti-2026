@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import sqlite3
 from typing import Callable
+import unicodedata
 
 PADRAO_EMAIL = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
 
@@ -33,6 +34,12 @@ def carregar_variante() -> dict:
             dados = json.load(f)
             padrao.update(dados)
     return padrao
+
+
+def carregar_limite_voluntarios() -> int:
+    caminho = Path(__file__).resolve().parent.parent / "variante" / "te.json"
+    with open(caminho, encoding="utf-8") as f:
+        return json.load(f)["limite_voluntarios"]
 
 
 def agora_iso() -> str:
@@ -178,3 +185,32 @@ def consolidar_relatorio(projeto_id: int, status_projeto: str, atividades) -> di
         "horas_realizadas_centesimos": horas_realizadas,
         "percentual_conclusao": percentual_half_up(horas_realizadas, horas_previstas),
     }
+
+
+def chave_voluntario(nome: str) -> str:
+    """Chave de agrupamento e ordenação: ignora espaços sobrando, acentos e caixa."""
+    decomposto = unicodedata.normalize("NFKD", " ".join(nome.split()).casefold())
+    return "".join(c for c in decomposto if not unicodedata.combining(c))
+
+
+def agregar_voluntarios(projeto_id: int, atividades, limite: int) -> dict:
+    grupos: dict[str, dict] = {}
+    # menor id primeiro: a grafia exibida é a primeira cadastrada
+    for atividade in sorted(atividades, key=lambda a: a["id"]):
+        if atividade["status"] != "concluida":
+            continue
+        grupo = grupos.setdefault(
+            chave_voluntario(atividade["voluntario"]),
+            {
+                "voluntario": " ".join(atividade["voluntario"].split()),
+                "atividades_concluidas": 0,
+                "horas_realizadas_centesimos": 0,
+            },
+        )
+        grupo["atividades_concluidas"] += 1
+        grupo["horas_realizadas_centesimos"] += atividade["horas_realizadas_centesimos"]
+
+    ordenados = sorted(
+        grupos.items(), key=lambda par: (-par[1]["horas_realizadas_centesimos"], par[0])
+    )
+    return {"projeto_id": projeto_id, "voluntarios": [grupo for _, grupo in ordenados[:limite]]}

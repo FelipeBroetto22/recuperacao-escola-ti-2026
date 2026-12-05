@@ -128,3 +128,23 @@ A chave serve apenas para agrupar e ordenar; ela nunca aparece na resposta.
 | D16 | A resposta informa quantos voluntários ficaram de fora, ou tem paginação? | Não: só `projeto_id` e `voluntarios` | É o formato pedido | Proposta | C1, C13 |
 | D17 | O que responder para `id` inválido? | `400` `parametro_invalido` | Mesmo comportamento das outras rotas; levantada pelo agente `tester` | Proposta | C19 |
 | D18 | A grafia exibida em forma Unicode decomposta é convertida? | Não: os caracteres saem como foram cadastrados | Só a chave é normalizada | Proposta | C9 |
+
+## Verificação por mutação (05/12/2026)
+
+Um defeito por vez foi introduzido numa cópia descartável do código e `tests/app/test_voluntarios.py` (76 casos)
+foi executado. Os 12 defeitos foram detectados:
+
+| Defeito introduzido | Testes que falharam |
+| --- | ---: |
+| Ordem crescente de horas | 16 |
+| Sem limite | 6 |
+| Limite menor em um | 9 |
+| Limite maior em um | 6 |
+| Planejadas e canceladas entrando | 7 |
+| Desempate pelo nome exibido | 11 |
+| Última grafia no lugar da primeira | 14 |
+| Acentos diferenciando | 8 |
+| Caixa diferenciando | 17 |
+| Espaços internos diferenciando | 12 |
+| Limite aplicado antes de agrupar | 8 |
+| `200` para projeto inexistente | 3 |

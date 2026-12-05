@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: Contrato HTTP da plataforma Conecta Comunidade (parceiros, projetos, atividades e webhook).
 servers:
-  - url: http://localhost:8109
+  - url: http://localhost:8137
     description: Porta externa da variante na correção
   - url: http://localhost:8080
     description: Porta interna no container
@@ -273,6 +273,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RelatorioProjeto"
+        "404":
+          $ref: "#/components/responses/ErroProblema"
+
+  /projetos/{id}/voluntarios:
+    parameters:
+      - $ref: "#/components/parameters/IdPath"
+    get:
+      summary: Consolida atividades concluídas e horas realizadas por voluntário
+      description: >-
+        Considera somente atividades concluídas do projeto. Nomes que diferem apenas em caixa, acentos ou
+        espaços são o mesmo voluntário; a grafia exibida é a da atividade concluída de menor id, com os
+        espaços normalizados. Ordena por horas realizadas (decrescente) e, no empate, pelo nome sem acentos
+        e sem caixa. Devolve no máximo `limite_voluntarios` itens (variante/te.json).
+      responses:
+        "200":
+          description: Voluntários do projeto (lista vazia quando não há atividade concluída)
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/XCorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoluntariosProjeto"
+        "400":
+          $ref: "#/components/responses/ErroProblema"
         "404":
           $ref: "#/components/responses/ErroProblema"
 
@@ -680,6 +705,24 @@ components:
         horas_previstas_centesimos: { type: integer }
         horas_realizadas_centesimos: { type: integer }
         percentual_conclusao: { type: string, pattern: "^[0-9]+\\.[0-9]{2}$" }
+
+    VoluntariosProjeto:
+      type: object
+      additionalProperties: false
+      required: [projeto_id, voluntarios]
+      properties:
+        projeto_id: { type: integer }
+        voluntarios:
+          type: array
+          maxItems: 4
+          items:
+            type: object
+            additionalProperties: false
+            required: [voluntario, atividades_concluidas, horas_realizadas_centesimos]
+            properties:
+              voluntario: { type: string }
+              atividades_concluidas: { type: integer, minimum: 1 }
+              horas_realizadas_centesimos: { type: integer }
 
     EventoIntegracao:
       type: object

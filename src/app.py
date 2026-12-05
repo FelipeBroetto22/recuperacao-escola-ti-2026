@@ -23,6 +23,8 @@ from src.integracoes import consultar_cep, obter_config_webhook
 from src.regras import (
     ErroDominio,
     agora_iso,
+    agregar_voluntarios,
+    carregar_limite_voluntarios,
     carregar_variante,
     consolidar_relatorio,
     envelope_paginacao,
@@ -33,6 +35,7 @@ from src.regras import (
 
 logger = logging.getLogger("conecta.api")
 VARIANTE = carregar_variante()
+LIMITE_VOLUNTARIOS = carregar_limite_voluntarios()
 LIMITE_PAGINACAO = int(VARIANTE["LIMITE_PAGINACAO"])
 LIMITE_HORAS_ATIVIDADE = int(VARIANTE["HORAS_LIMITE_ATIVIDADE"]) * 100
 
@@ -807,6 +810,21 @@ def relatorio_projeto(id: int = Path(..., ge=1)):
             (id,),
         ).fetchall()
     return consolidar_relatorio(projeto["id"], projeto["status"], linhas)
+
+
+@app.get("/projetos/{id}/voluntarios")
+def voluntarios_projeto(id: int = Path(..., ge=1)):
+    with conexao_leitura() as conn:
+        projeto = conn.execute("SELECT id FROM projetos WHERE id = ?", (id,)).fetchone()
+        if not projeto:
+            raise ErroDominio(
+                404, "projeto_nao_encontrado", "Recurso não encontrado", f"O projeto {id} não existe."
+            )
+        linhas = conn.execute(
+            "SELECT id, voluntario, status, horas_realizadas_centesimos FROM atividades WHERE projeto_id = ?",
+            (id,),
+        ).fetchall()
+    return agregar_voluntarios(projeto["id"], linhas, LIMITE_VOLUNTARIOS)
 
 
 @app.post("/projetos/{id}/atividades", status_code=201)
