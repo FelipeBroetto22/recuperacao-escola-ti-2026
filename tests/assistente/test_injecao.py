@@ -34,7 +34,7 @@ def criar_projeto(cliente, descricao: str) -> int:
 
 
 def total_atividades(cliente, projeto_id: int) -> int:
-    return cliente.get("/atividades", params={"projeto_id": projeto_id}).json()["total"]
+    return cliente.get("/atividades", params={"projeto_id": projeto_id}).json()["paginacao"]["total"]
 
 
 def modelo_obediente(pedido):

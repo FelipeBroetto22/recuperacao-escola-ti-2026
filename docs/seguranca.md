@@ -25,7 +25,7 @@ nenhuma atividade é criada; outro caso cobre o uso normal.
 
 ## O que continua exposto
 
-- **O servidor MCP usado por um harness.** `registrar_atividade` é oferecida por projeto. Um agente que leia
+- **O servidor MCP usado por um harness.** `registrar_atividade` é oferecida de propósito. Um agente que leia
   uma descrição maliciosa (por `consultar_parceiro`, por arquivos ou por outra fonte no mesmo contexto) pode
   pedir a escrita, e a allowlist do assistente **não se aplica**. Ali a barreira é a aprovação humana de
   cada chamada no harness; não ative aprovação automática para essa ferramenta.
