@@ -104,7 +104,7 @@ APROVADA COM RESSALVAS: C com 15 OK · 1 PARCIAL (C12).
 APROVADA COM RESSALVAS: 17 OK · 1 PARCIAL · 2 NAO · 2 NV (22).
 - H1–H11 OK (leitura do DSL e execução local do código dos nós com ViaCEP real; execução na tela do Dify é relato da sessão principal).
 - R1–R5, R7 OK. R6, R11 NV. R9 PARCIAL. R8, R10 NAO.
-- Opcional: nó ViaCEP sem tratamento de erro (iteração `terminated`): timeout/5xx pode derrubar a execução.
+- Opcional (nota da época, já tratada em parte pelo DSL exportado): o nó ViaCEP agora tem 2 retentativas e o nó "Validar resposta" trata status diferente de 200 e JSON inválido; falha de conexão após as retentativas ainda encerra a iteração (`terminated`).
 
 ### 05/12/2026 — Fases 1 e 2 + bloco R (auditor em subagente, instruções de `auditor-te.md`)
 
