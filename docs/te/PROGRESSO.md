@@ -20,7 +20,7 @@ Estados da fase: `pendente` · `em andamento` · `auditada-ressalvas` · `fechad
 | 6 | F — Contexto, custo, governança | 8 | fechada | 05/12 | F1–F12 OK (F2 e F12 reauditados) |
 | 7 | G — Voluntários com agentes | 11 | fechada | 05/12 | G1–G16 OK |
 | 8 | H — Fluxo no Dify | 6 | fechada | 05/12 | H1–H11 OK |
-| 9 | Fechamento e entrega | — | em andamento | — | Falta `FONTES.md`, `conferir.py`, push e e-mail |
+| 9 | Fechamento e entrega | — | fechada | 06/12 | 8 comandos em clone do GitHub e `conferir.py` 19/19; falta só o e-mail |
 
 Pontos auditados como `OK`: **80 / 80**
 

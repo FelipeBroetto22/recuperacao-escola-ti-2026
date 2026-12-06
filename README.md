@@ -22,6 +22,7 @@ docker compose run --rm -T mcp
 docker compose run --rm testes python scripts/contar_tokens.py
 ```
 
+- `python conferir.py` (na raiz, com a porta 8137 livre) roda a conferência de formato do enunciado.
 - `popular.py` imprime o id do projeto criado (`1` num volume vazio; `docker compose down -v` apaga o volume).
 - `mcp` lê uma mensagem JSON-RPC por linha da entrada padrão e encerra no fim dela.
 - Depois do build, tudo roda sem internet com o provedor `simulado`.

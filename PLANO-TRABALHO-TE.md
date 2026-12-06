@@ -1,5 +1,9 @@
 # Plano de execução — Trabalho individual de Tecnologias Emergentes
 
+> **Plano inicial, de 04/12/2026.** As tabelas de estado do ambiente e as perguntas em aberto abaixo descrevem
+> aquele dia e já foram resolvidas. O andamento real, os desvios e as auditorias estão em
+> [`docs/te/PROGRESSO.md`](docs/te/PROGRESSO.md); onde houver divergência, vale [`docs/te/REQUISITOS.md`](docs/te/REQUISITOS.md).
+
 Aluno: Felipe Broetto Araujo (RA 23167564-2) · ESOFT8S B · Prof. Pedro Satin
 Repositório: `FelipeBroetto22/recuperacao-escola-ti-2026` · base: commit `1746ad4` · branch: `trabalho-te`
 Entrega: 13/12/2026 até 23h59 (e-mail com link + SHA para pedro.satin@unicesumar.edu.br)
@@ -66,9 +70,9 @@ Agravante independente: o `.dockerignore` atual exclui `tests`, `scripts`, `docs
 | Clone / remote | OK | `main` @ `1746ad4`, remote HTTPS correto |
 | Commit base `1746ad4` | OK | Resolve para `1746ad44cd70beefb0fdb0754b942f3c8eb508d8`; **é a ponta da `main`**, 0 commits depois |
 | Nome `trabalho-te` | OK | Livre — não existe como branch local, tag nem branch remota |
-| **Permissão de push** | **NEGADA** | `gh` autenticado como `renatodavis`; o repo é de `FelipeBroetto22` e devolve `"push": false` |
+| **Permissão de push** | **NEGADA** | o `gh` estava autenticado com uma conta que não é a dona do repositório (`"push": false`); resolvido em 05/12 com o login na conta `FelipeBroetto22` |
 | `.gitignore` para segredos | OK | Já cobre `.env` e `.env.*`, com exceção `!.env.example` |
-| **`conferir.py`** | **AUSENTE** | Varredura em `C:/Users/usuario` (4 níveis) não encontrou o arquivo |
+| **`conferir.py`** | **AUSENTE** | Não estava no kit na análise inicial; obtido depois e executado |
 | SDK `mcp` | OK | Resolve limpo — ver 0.3 |
 | Chave Gemini | ausente | Nenhum `.env`, nenhuma variável de ambiente. Não bloqueia pontos |
 | Conta Dify Cloud | não verificável | Item H (6 pts) |
@@ -479,7 +483,7 @@ Checklist de regras transversais: branch `trabalho-te` sem merge na `main` · se
 
 ## 4. Decisões que preciso confirmar com você
 
-1. **`conferir.py`** — o enunciado diz que vem junto com o PDF, mas só o PDF está em `C:\Users\usuario\Felipe`. Você tem o arquivo? Sem ele eu não consigo validar o formato antes da entrega.
+1. **`conferir.py`** — o enunciado diz que vem junto com o PDF, mas só o PDF estava na pasta do kit. Você tem o arquivo? Sem ele eu não consigo validar o formato antes da entrega.
 2. **Lock do `requirements.txt`** — regenerar o lock altera o arquivo que a `main` usa. Na branch `trabalho-te` isso é esperado (o enunciado libera alterar tudo), só confirmo que não há problema a `main` e a `trabalho-te` divergirem em `requirements.txt`.
 3. ~~**SDK `mcp` vs. JSON-RPC artesanal**~~ — **resolvido** (ver 0.3): SDK oficial `mcp 2.3.0`, que resolve sem conflito com os pins. A ADR-07 registra o trade-off e o plano B artesanal.
 4. **Chave do Gemini** — verifiquei: não há `.env` nem variável de ambiente. Você tem uma chave do plano gratuito? Ela não vai para o Git; o `simulado` continua padrão. Sem chave, o provedor `gemini` fica implementado mas não exercitado.
