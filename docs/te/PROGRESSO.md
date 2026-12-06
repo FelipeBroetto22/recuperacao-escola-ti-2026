@@ -20,7 +20,7 @@ Estados da fase: `pendente` · `em andamento` · `auditada-ressalvas` · `fechad
 | 6 | F — Contexto, custo, governança | 8 | fechada | 05/12 | F1–F12 OK (F2 e F12 reauditados) |
 | 7 | G — Voluntários com agentes | 11 | fechada | 05/12 | G1–G16 OK |
 | 8 | H — Fluxo no Dify | 6 | fechada | 05/12 | H1–H11 OK |
-| 9 | Fechamento e entrega | — | pendente | — | — |
+| 9 | Fechamento e entrega | — | em andamento | — | Falta `FONTES.md`, `conferir.py`, push e e-mail |
 
 Pontos auditados como `OK`: **80 / 80**
 
@@ -58,6 +58,12 @@ Cada linha aqui registra uma escolha de implementação que divergiu do `PLANO-T
 ## Log de auditorias
 
 Em ordem cronológica inversa. Cada entrada é colada do relatório do `auditor-te`.
+
+### 05/12/2026 — Fechamento, bloco R
+
+APROVADA COM RESSALVAS: 8 OK · R8 PARCIAL (`FONTES.md` em rascunho, sem commit) · R10, R11 NV.
+- 8 comandos rodados em clone novo de `8767787` pela sessão principal: todos com saída 0, 174 testes. **Repetir no commit final.**
+- `conferir.py` não está disponível.
 
 ### 05/12/2026 — Fase 7 (G) + bloco R
 

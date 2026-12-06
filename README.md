@@ -88,6 +88,7 @@ Invoke-RestMethod http://localhost:8137/projetos/1/relatorio
 | G — Voluntários | `docs/voluntarios/`, `.claude/agents/`, `tests/app/test_voluntarios.py` |
 | H — Dify | `dify/ceps.yml` (abaixo) |
 
+`docs/te/` (requisitos e progresso) e `docs/openapi.yaml` também foram escritos ou atualizados neste trabalho.
 Os demais documentos em `docs/` e `evidencias/`, e o `Containerfile`, são da avaliação anterior.
 Uso de IA e fontes: [`FONTES.md`](FONTES.md).
 
