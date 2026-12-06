@@ -1,11 +1,31 @@
-# FONTES.md — Declaração de Consultas
+# FONTES.md — Declaração de uso de IA e fontes
 
-> [!IMPORTANT]
-> **Consulta é permitida — conteúdo sem rastreabilidade, não.**
-> Preencha este arquivo **antes do push final** se você usou qualquer fonte
-> além do seu próprio conhecimento e do material deste repositório. Se não
-> usou nada, declare isso nas seções abaixo (transparência também conta ponto
-> de confiança na correção).[^transparencia]
+**Nome / RA:** Felipe Broetto Araujo — 23167564-2
+
+## Trabalho de Tecnologias Emergentes
+
+### Uso de IA: ferramenta e finalidade
+
+| Ferramenta | Finalidade |
+| --- | --- |
+| Claude Code (Anthropic), com modelos Claude | Agente de desenvolvimento: planejamento, código, testes, execução de comandos, documentação e commits dos itens A a H |
+| Subagentes do Claude Code (`spec`, `tester`, `coder`) | Especificação, testes e implementação do item G, com as definições em `.claude/agents/` |
+| Subagente revisor do Claude Code (`auditor-te`) | Revisão somente leitura de cada fase |
+| Dify Cloud | Plataforma do fluxo do item H |
+
+### Sites consultados
+
+| # | URL | O que foi consultado | Onde aparece |
+| --- | --- | --- | --- |
+| 1 | https://aistudio.google.com/docs/pricing | Identificadores de modelos Gemini | `src/assistente/provedores.py`, `docs/adr/ADR-08-assistente.md` |
+| 2 | https://aistudio.google.com/api-reference/generate-content | Formato de `generateContent` com chamada de função | `src/assistente/provedores.py` |
+| 3 | https://aistudio.google.com/docs/function-calling | Devolução de chamadas de função e `thoughtSignature` | `src/assistente/provedores.py` |
+| 4 | https://aistudio.google.com/docs/models | Conferência do identificador do modelo na revisão | `src/assistente/provedores.py` |
+
+## Histórico: declaração da avaliação anterior
+
+> O conteúdo abaixo é da avaliação anterior deste repositório, com as regras daquela prova, e foi mantido
+> como estava.
 
 ## 1. Sites / documentação consultados
 
