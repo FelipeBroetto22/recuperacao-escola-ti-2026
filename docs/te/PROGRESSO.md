@@ -18,11 +18,11 @@ Estados da fase: `pendente` · `em andamento` · `auditada-ressalvas` · `fechad
 | 4 | D — Assistente | 14 | fechada | 05/12 | D1–D18 OK |
 | 5 | E — Injeção indireta | 8 | fechada | 05/12 | E1–E8 OK (E7 reauditado) |
 | 6 | F — Contexto, custo, governança | 8 | fechada | 05/12 | F1–F12 OK (F2 e F12 reauditados) |
-| 7 | G — Voluntários com agentes | 11 | pendente | — | — |
+| 7 | G — Voluntários com agentes | 11 | fechada | 05/12 | G1–G16 OK |
 | 8 | H — Fluxo no Dify | 6 | fechada | 05/12 | H1–H11 OK |
 | 9 | Fechamento e entrega | — | pendente | — | — |
 
-Pontos auditados como `OK`: **69 / 80**
+Pontos auditados como `OK`: **80 / 80**
 
 ## Bloqueadores abertos
 
@@ -58,6 +58,12 @@ Cada linha aqui registra uma escolha de implementação que divergiu do `PLANO-T
 ## Log de auditorias
 
 Em ordem cronológica inversa. Cada entrada é colada do relatório do `auditor-te`.
+
+### 05/12/2026 — Fase 7 (G) + bloco R
+
+G1–G16 OK; 23 defeitos do auditor: 19 detectados e 4 sobreviventes (2 equivalentes; `casefold`→`lower` e `NFKD`→`NFD` sem teste que distinga).
+- Menores, não corrigidos: id gigante devolve 500 (já ocorria em `/relatorio` e `/projetos/{id}`); NFKD iguala `Ana²` e `Ana2`; `ø` e `ł` não são igualados a `o` e `l`.
+- R8, R9 NAO; R10, R11 NV. Refazer a medição de `docs/custo.md` no fechamento.
 
 ### 05/12/2026 — Fase 6 (F) + bloco R
 
